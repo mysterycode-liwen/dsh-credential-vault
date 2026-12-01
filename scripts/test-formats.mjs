@@ -13,7 +13,8 @@ const factory = new Function('window', `
   ${code}
   return { normalize, buildBackup, buildCsv, parseCsv, parseBackup,
            buildMarkdown, parseMarkdown, parseImport, EXPORT_COLS, FIELD_LABELS,
-           encryptBackup, decryptBackup, detectEncrypted, ENC_FORMAT };
+           encryptBackup, decryptBackup, detectEncrypted, ENC_FORMAT,
+           linkCandidates, LINK_CATEGORIES, pruneLinksForOwnership };
 `);
 const api = factory({
   localStorage: { getItem() { return null; }, setItem() {} },
@@ -260,6 +261,32 @@ eqEntries(decrypted, normalized, 'encrypted round-trip');
 let wrongPw = false;
 try { await api.decryptBackup(envelope, 'wrong password'); } catch (e) { wrongPw = e.message === 'WRONG_PASSWORD'; }
 assert(wrongPw, 'wrong password rejected with WRONG_PASSWORD');
+
+console.log('\n== Link candidates scoped by ownership ==');
+{
+  const all = [
+    { id: 'c1', title: 'Company API', category: 'apikey', ownership: 'company' },
+    { id: 'c2', title: 'Company Key', category: 'secretKey', ownership: 'company' },
+    { id: 'p1', title: 'Personal API', category: 'apikey', ownership: 'personal' },
+    { id: 'p2', title: 'Personal Other', category: 'other' },                 // unset = personal
+    { id: 'c3', title: 'Company Account', category: 'account', ownership: 'company' }, // not linkable
+  ];
+  const companyDraft = { id: 'self', category: 'other', ownership: 'company' };
+  const personalDraft = { id: 'self', category: 'other', ownership: 'personal' };
+  const unsetDraft = { id: 'self', category: 'other' };
+  const ids = (d) => api.linkCandidates(all, d).map((x) => x.id).sort().join(',');
+  assert(ids(companyDraft) === 'c1,c2', 'company draft links only company linkable entries');
+  assert(ids(personalDraft) === 'p1,p2', 'personal draft links only personal entries (unset counted)');
+  assert(ids(unsetDraft) === 'p1,p2', 'unset draft treated as personal');
+  assert(api.linkCandidates(all, { id: 'c1', ownership: 'company' }).every((x) => x.id !== 'c1'), 'self excluded from candidates');
+  assert(api.LINK_CATEGORIES.join(',') === 'apikey,secretKey,other', 'linkable categories fixed');
+
+  // Switching ownership prunes links that belong to the old scope.
+  const links = ['c1', 'p1', 'missing-id'];
+  assert(api.pruneLinksForOwnership(links, 'company', all).join(',') === 'c1,missing-id', 'switch to company drops personal links, keeps unresolved');
+  assert(api.pruneLinksForOwnership(links, 'personal', all).join(',') === 'p1,missing-id', 'switch to personal drops company links, keeps unresolved');
+  assert(api.pruneLinksForOwnership([], 'company', all).length === 0, 'empty links unchanged');
+}
 
 console.log('\n' + (failures === 0 ? 'ALL PASS' : failures + ' FAILURES'));
 process.exit(failures === 0 ? 0 : 1);

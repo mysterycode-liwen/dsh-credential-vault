@@ -15,7 +15,7 @@ window.__ModuleLoader__.load({
     // whatever port the Web GUI is on.
     var API = 'dsh-credential-vault/';
     /** Plugin version shown in Settings; keep in sync with package.json on release. */
-    var VERSION = '1.8.1';
+    var VERSION = '1.8.2';
 
     // Compare two semver-ish strings: -1 (left older), 0 (equal), 1 (left newer).
     // Used to decide "update available" against THIS client's version, so the
@@ -1014,6 +1014,30 @@ window.__ModuleLoader__.load({
     // Ownership is exported in Chinese and mapped back on import.
     var OWNERSHIP_LABELS = { '个人': 'personal', '公司': 'company' };
     function ownershipLabel(v) { return v === 'company' ? '公司' : (v === 'personal' ? '个人' : ''); }
+    // Linked credentials stay within the same ownership scope: a company
+    // credential links only company entries, personal only personal (unset
+    // entries count as personal). Only linkable categories are offered.
+    var LINK_CATEGORIES = ['apikey', 'secretKey', 'other'];
+    function pruneLinksForOwnership(links, newOwn, entries) {
+      if (!Array.isArray(links) || !links.length) return links;
+      var byId = {};
+      (Array.isArray(entries) ? entries : []).forEach(function (x) { if (x && x.id) byId[x.id] = x; });
+      return links.filter(function (id) {
+        var e = byId[id];
+        if (!e) return true; // keep unresolved ids; don't drop data we can't classify
+        return (e.ownership || 'personal') === newOwn;
+      });
+    }
+    function linkCandidates(entries, draft) {
+      var list = Array.isArray(entries) ? entries : [];
+      var myOwn = (draft && draft.ownership) || 'personal';
+      var selfId = draft && draft.id;
+      return list.filter(function (x) {
+        if (!x || x.id === selfId) return false;
+        if (LINK_CATEGORIES.indexOf(x.category) < 0) return false;
+        return (x.ownership || 'personal') === myOwn;
+      });
+    }
     // Only export fields that belong to the entry's type. A record may carry
     // stale fields from a past type change (e.g. an API Key with leftover
     // username/password/url); those must not leak into readable exports.
@@ -1686,14 +1710,12 @@ window.__ModuleLoader__.load({
         }, extra || {});
       }
       // Multiline fields and long values get a full row; everything else pairs up.
-      var WIDE_KEYS = { content: 1, notes: 1, endpoint: 1, serverUrl: 1, uploadKey: 1, domains: 1, encodingAesKey: 1, links: 1, accessPlugins: 1 };
+      var WIDE_KEYS = { content: 1, notes: 1, endpoint: 1, serverUrl: 1, uploadKey: 1, domains: 1, encodingAesKey: 1, ownership: 1, links: 1, accessPlugins: 1 };
       function isWide(f) { return f.type === 'textarea' || f.type === 'secretarea' || !!WIDE_KEYS[f.key]; }
       function renderField(f) {
         var control;
         if (f.type === 'links') {
-          var candidates = (props.entries || []).filter(function (x) {
-            return x.id !== d.id && ['apikey', 'secretKey', 'other'].indexOf(x.category) >= 0;
-          });
+          var candidates = linkCandidates(props.entries, d);
           var selected = Array.isArray(d.links) ? d.links : [];
           function toggleLink(id) {
             var next = selected.indexOf(id) >= 0
@@ -1728,7 +1750,7 @@ window.__ModuleLoader__.load({
             ),
             selected.length ? h('div', { className: 'cv-link-selected' },
               selected.map(function (id) {
-                var tgt = candidates.filter(function (x) { return x.id === id; })[0];
+                var tgt = (props.entries || []).filter(function (x) { return x.id === id; })[0];
                 var label = tgt ? tgt.title : t('linkMissing');
                 return h('span', { key: id, className: 'cv-link-sel-chip', title: label },
                   h('span', { className: 'cv-link-sel-text' }, '🔗 ' + label),
@@ -1809,12 +1831,20 @@ window.__ModuleLoader__.load({
             h('button', {
               type: 'button',
               className: 'cv-owner-opt' + (own === 'personal' ? ' cv-owner-opt-on' : ''),
-              onClick: function () { onChange('ownership', 'personal'); }
+              onClick: function () {
+                onChange('ownership', 'personal');
+                var kept = pruneLinksForOwnership(d.links, 'personal', props.entries);
+                if (kept !== d.links) onChange('links', kept);
+              }
             }, t('ownershipPersonal')),
             h('button', {
               type: 'button',
               className: 'cv-owner-opt' + (own === 'company' ? ' cv-owner-opt-on' : ''),
-              onClick: function () { onChange('ownership', 'company'); }
+              onClick: function () {
+                onChange('ownership', 'company');
+                var kept = pruneLinksForOwnership(d.links, 'company', props.entries);
+                if (kept !== d.links) onChange('links', kept);
+              }
             }, t('ownershipCompany'))
           );
         } else if (f.type === 'text' || f.type === 'date') {
