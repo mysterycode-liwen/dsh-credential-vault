@@ -46,7 +46,7 @@ const MAX_LIMIT = 200
 const SUMMARY_FIELDS = ['id', 'title', 'category', 'username', 'provider', 'expiry', 'updatedAt']
 
 /** Current plugin version. Keep in sync with package.json when releasing. */
-const CURRENT_VERSION = '1.7.0'
+const CURRENT_VERSION = '1.8.0'
 
 /** Where update checks read the latest published version from (GitHub Releases latest). */
 const RELEASES_API = 'https://api.github.com/repos/mysterycode-liwen/dsh-credential-vault/releases/latest'
@@ -62,7 +62,7 @@ let snapshot = { entries: [], updatedAt: 0 }
  * Fields mirrored from the browser. Everything else (especially SECRET_FIELDS)
  * is dropped, so the Host can never hold a plaintext password / key / body.
  */
-const META_FIELDS = ['id', 'title', 'category', 'username', 'provider', 'keyName', 'url', 'endpoint', 'expiry',
+const META_FIELDS = ['id', 'title', 'category', 'ownership', 'username', 'provider', 'keyName', 'url', 'endpoint', 'expiry',
   'appId', 'serverUrl', 'domains', 'notes', 'links', 'accessPlugins', 'createdAt', 'updatedAt']
 
 /**

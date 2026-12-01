@@ -21,11 +21,11 @@ const api = factory({
 });
 
 const sample = [
-  { id: 'id-1', title: 'GitHub', category: 'account', username: 'user@example.com',
+  { id: 'id-1', title: 'GitHub', category: 'account', ownership: 'company', username: 'user@example.com',
     password: 'p@ss,word"with\nnewline', url: 'https://github.com', notes: 'line1\nline2',
     links: ['id-2', 'id-6'], accessPlugins: ['dsh-mail'],
     createdAt: 1700000000000, updatedAt: 1700000001000 },
-  { id: 'id-2', title: 'OpenAI | API', category: 'apikey', provider: 'OpenAI',
+  { id: 'id-2', title: 'OpenAI | API', category: 'apikey', ownership: 'personal', provider: 'OpenAI',
     apiKey: 'sk-abc,def\\ghi', endpoint: 'https://api.openai.com/v1', expiry: '2026-12-31',
     notes: 'pipe | backslash \\ quote "', accessPlugins: ['other-plugin'],
     createdAt: 1700000002000, updatedAt: 1700000003000 },
@@ -218,6 +218,26 @@ assert(wxMd.indexOf('| 类型 | 微信公众号 |') !== -1, 'wechatMp card label
 assert(wxMd.indexOf('| 类型 | 微信小程序 |') !== -1, 'wechatMini card label correct');
 eqEntries(api.parseMarkdown(wxMd), [wxMp, wxMini], 'wechat Markdown round-trip');
 eqEntries(api.parseBackup(JSON.stringify(api.buildBackup([wxMp, wxMini]))), [wxMp, wxMini], 'wechat JSON round-trip');
+
+console.log('\n== Ownership (个人/公司) ==');
+const ownCompany = api.normalize(sample[0]);
+const ownPersonal = api.normalize(sample[1]);
+assert(ownCompany.ownership === 'company' && ownPersonal.ownership === 'personal', 'normalize keeps ownership values');
+const ownNone = api.normalize({ id: 'id-own-none', title: '无归属', category: 'other', content: 'x' });
+assert(ownNone.ownership === undefined, 'missing ownership is not defaulted into stored data');
+const ownLegacy = api.normalize({ id: 'id-own-legacy', title: '旧版', category: 'other', content: 'x', ownership: '公司' });
+assert(ownLegacy.ownership === 'company', 'legacy Chinese ownership maps to company');
+assert(api.FIELD_LABELS.ownership === '归属', 'FIELD_LABELS has ownership');
+const ownCsv = api.buildCsv(normalized); // full list so link IDs resolve
+assert(ownCsv.indexOf('归属') !== -1, 'CSV has the 归属 header');
+assert(ownCsv.indexOf('公司') !== -1 && ownCsv.indexOf('个人') !== -1, 'CSV shows Chinese ownership labels');
+eqEntries(api.parseCsv(ownCsv), normalized, 'csv round-trip with ownership');
+const ownMd = api.buildMarkdown(normalized);
+assert(ownMd.indexOf('| 归属 | 公司 |') !== -1 && ownMd.indexOf('| 归属 | 个人 |') !== -1, 'markdown cards show ownership');
+eqEntries(api.parseMarkdown(ownMd), normalized, 'markdown round-trip with ownership');
+const ownStripped = ownMd.split('\n').filter((l) => l.indexOf('<!-- cv:') === -1).join('\n');
+assert(api.parseMarkdown(ownStripped)[0].ownership === 'company', 'hand-edited card recovers ownership');
+eqEntries(api.parseBackup(JSON.stringify(api.buildBackup(normalized))), normalized, 'json round-trip with ownership');
 
 console.log('\n== empty / invalid ==');
 let threwParse = false;

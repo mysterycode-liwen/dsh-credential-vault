@@ -15,7 +15,7 @@ window.__ModuleLoader__.load({
     // whatever port the Web GUI is on.
     var API = 'dsh-credential-vault/';
     /** Plugin version shown in Settings; keep in sync with package.json on release. */
-    var VERSION = '1.7.0';
+    var VERSION = '1.8.0';
 
     // Compare two semver-ish strings: -1 (left older), 0 (equal), 1 (left newer).
     // Used to decide "update available" against THIS client's version, so the
@@ -41,6 +41,8 @@ window.__ModuleLoader__.load({
         search: 'Search name, account, URL or notes…',
         filterAll: 'All', filterAccount: 'Accounts', filterApikey: 'API keys', filterOther: 'Other',
         filterWechatMp: 'Official Accounts', filterWechatMini: 'Mini Programs', filterSecretKey: 'Secret keys',
+        ownershipAll: 'All', ownershipPersonal: 'Personal', ownershipCompany: 'Company', ownershipUnset: 'Unset (personal)',
+        fOwnership: 'Ownership',
         localNotice: 'Stored locally in this browser (localStorage) on this device. Not synced or encrypted — avoid shared / public browsers.',
         show: 'Show', hide: 'Hide', copy: 'Copy', visit: 'Visit', copied: 'Copied to clipboard', copyFail: 'Copy failed — select the text manually',
         visitFail: 'Could not open the browser. Check the URL and try again.',
@@ -172,6 +174,8 @@ window.__ModuleLoader__.load({
         search: '搜索名称、账号、网址或备注…',
         filterAll: '全部', filterAccount: '账号密码', filterApikey: 'API Key', filterOther: '其他',
         filterWechatMp: '微信公众号', filterWechatMini: '微信小程序', filterSecretKey: '密钥',
+        ownershipAll: '全部归属', ownershipPersonal: '个人', ownershipCompany: '公司', ownershipUnset: '未设置（个人）',
+        fOwnership: '归属',
         localNotice: '数据仅保存在本机浏览器的 localStorage 中，不跨设备同步、不加密，请避免在公用/共享浏览器使用。',
         show: '显示', hide: '隐藏', copy: '复制', visit: '访问', copied: '已复制到剪贴板', copyFail: '复制失败，请手动选择文本',
         visitFail: '无法打开浏览器，请检查网址后重试。',
@@ -304,6 +308,7 @@ window.__ModuleLoader__.load({
     var SCHEMAS = {
       account: [
         { key: 'title', label: 'fTitle', ph: 'fTitlePh', type: 'text', required: true },
+        { key: 'ownership', label: 'fOwnership', type: 'ownership' },
         { key: 'username', label: 'fAccount', ph: 'fAccountPh', type: 'text', mono: true },
         { key: 'password', label: 'fPassword', ph: 'fPasswordPh', type: 'secret', mono: true, generatable: true },
         { key: 'url', label: 'fUrl', ph: 'fUrlPh', type: 'text', isUrl: true },
@@ -313,6 +318,7 @@ window.__ModuleLoader__.load({
       ],
       apikey: [
         { key: 'title', label: 'fTitle', ph: 'fTitlePhApikey', type: 'text', required: true },
+        { key: 'ownership', label: 'fOwnership', type: 'ownership' },
         { key: 'provider', label: 'fProvider', ph: 'fProviderPh', type: 'text' },
         { key: 'apiKey', label: 'fApiKey', ph: 'fApiKeyPh', type: 'secret', mono: true },
         { key: 'endpoint', label: 'fEndpoint', ph: 'fEndpointPh', type: 'text', mono: true, isUrl: true },
@@ -322,6 +328,7 @@ window.__ModuleLoader__.load({
       ],
       secretKey: [
         { key: 'title', label: 'fTitle', ph: 'fTitlePhSecretKey', type: 'text', required: true },
+        { key: 'ownership', label: 'fOwnership', type: 'ownership' },
         { key: 'keyName', label: 'fKeyName', ph: 'fKeyNamePh', type: 'text', mono: true },
         { key: 'keyValue', label: 'fKeyValue', ph: 'fKeyValuePh', type: 'secret', mono: true },
         { key: 'accessPlugins', label: 'fAccessPlugins', type: 'access' },
@@ -329,12 +336,14 @@ window.__ModuleLoader__.load({
       ],
       other: [
         { key: 'title', label: 'fTitle', ph: 'fTitlePhOther', type: 'text', required: true },
+        { key: 'ownership', label: 'fOwnership', type: 'ownership' },
         { key: 'content', label: 'fContent', ph: 'fContentPh', type: 'secretarea', mono: true },
         { key: 'accessPlugins', label: 'fAccessPlugins', type: 'access' },
         { key: 'notes', label: 'fNotes', ph: 'fNotesPh', type: 'textarea' }
       ],
       wechatMp: [
         { key: 'title', label: 'fTitle', ph: 'fTitlePhWechatMp', type: 'text', required: true },
+        { key: 'ownership', label: 'fOwnership', type: 'ownership' },
         { key: 'appId', label: 'fAppId', ph: 'fAppIdPh', type: 'text', mono: true },
         { key: 'appSecret', label: 'fAppSecret', ph: 'fAppSecretPh', type: 'secret', mono: true },
         { key: 'token', label: 'fToken', ph: 'fTokenPh', type: 'secret', mono: true },
@@ -345,6 +354,7 @@ window.__ModuleLoader__.load({
       ],
       wechatMini: [
         { key: 'title', label: 'fTitle', ph: 'fTitlePhWechatMini', type: 'text', required: true },
+        { key: 'ownership', label: 'fOwnership', type: 'ownership' },
         { key: 'appId', label: 'fAppId', ph: 'fAppIdPh', type: 'text', mono: true },
         { key: 'appSecret', label: 'fAppSecret', ph: 'fAppSecretPh', type: 'secret', mono: true },
         { key: 'uploadKey', label: 'fUploadKey', ph: 'fUploadKeyPh', type: 'secretarea', mono: true },
@@ -395,6 +405,9 @@ window.__ModuleLoader__.load({
       '.cv-chip:hover{background:var(--cv-l2);color:var(--cv-t1)}',
       '.cv-chip-on{background:var(--cv-brand);border-color:var(--cv-brand);color:var(--cv-bg)}',
       '.cv-chip-on:hover{background:var(--cv-brand);border-color:var(--cv-brand);color:var(--cv-bg);box-shadow:0 2px 8px rgba(0,0,0,.18)}',
+      '.cv-owner-chips{margin-left:2px}',
+      '.cv-badge-own{background:var(--cv-l2);color:var(--cv-t1)}',
+      '.cv-badge-company{background:#0a84ff;color:#fff}',
       '.cv-reveal{display:flex;gap:6px;margin-left:auto}',
       '.cv-sort{display:flex;align-items:center;gap:6px}',
       '.cv-sort-label{color:var(--cv-t2);font-size:12px}',
@@ -633,6 +646,10 @@ window.__ModuleLoader__.load({
       } else {
         delete n.accessPlugins;
       }
+      // Ownership: personal (default) or company. Accept the Chinese labels
+      // used in exported CSV/Markdown; absent stays absent (means personal).
+      if (n.ownership === '个人' || n.ownership === '公司') n.ownership = n.ownership === '个人' ? 'personal' : 'company';
+      if (n.ownership !== 'personal' && n.ownership !== 'company') delete n.ownership;
       return sanitize(n);
     }
     function loadEntries() {
@@ -785,7 +802,7 @@ window.__ModuleLoader__.load({
     // Fire-and-forget: the browser stays usable even if the Host route is down.
     // Large vaults: DEBOUNCE so a burst of edits results in one POST, not dozens
     // of multi-megabyte payloads. A trailing timer always flushes the latest data.
-    var MIRROR_FIELDS = ['id', 'title', 'category', 'username', 'provider', 'keyName', 'url', 'endpoint', 'expiry',
+    var MIRROR_FIELDS = ['id', 'title', 'category', 'ownership', 'username', 'provider', 'keyName', 'url', 'endpoint', 'expiry',
       'appId', 'serverUrl', 'domains', 'notes', 'links', 'accessPlugins', 'createdAt', 'updatedAt'];
     var MIRROR_SECRETS = ['password', 'apiKey', 'content', 'appSecret', 'token', 'encodingAesKey', 'uploadKey', 'keyValue'];
     function toEnvelope(entry) {
@@ -969,7 +986,7 @@ window.__ModuleLoader__.load({
       function pad(n) { return n < 10 ? '0' + n : '' + n; }
       return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes());
     }
-    var EXPORT_COLS = ['id', 'title', 'category', 'username', 'password', 'url', 'provider', 'apiKey', 'endpoint', 'expiry', 'content', 'keyName', 'keyValue',
+    var EXPORT_COLS = ['id', 'title', 'category', 'ownership', 'username', 'password', 'url', 'provider', 'apiKey', 'endpoint', 'expiry', 'content', 'keyName', 'keyValue',
       'appId', 'appSecret', 'token', 'encodingAesKey', 'serverUrl', 'uploadKey', 'domains',
       'notes', 'links', 'accessPlugins', 'createdAt', 'updatedAt'];
 
@@ -977,7 +994,7 @@ window.__ModuleLoader__.load({
     // CSV/Markdown use Chinese labels for people; every label maps back to its
     // exact field name so an exported file still round-trips without data loss.
     var FIELD_LABELS = {
-      id: 'ID', title: '标题', category: '类型', username: '用户名', password: '密码',
+      id: 'ID', title: '标题', category: '类型', ownership: '归属', username: '用户名', password: '密码',
       url: '网址', provider: '服务商', apiKey: 'API Key', endpoint: '接口地址',
       expiry: '有效期', content: '内容', keyName: '密钥名称', keyValue: '密钥值',
       appId: 'AppID', appSecret: 'AppSecret', token: '服务器Token', encodingAesKey: 'EncodingAESKey',
@@ -990,16 +1007,19 @@ window.__ModuleLoader__.load({
     var LABEL_CATEGORIES = {};
     Object.keys(CATEGORY_LABELS).forEach(function (k) { LABEL_CATEGORIES[CATEGORY_LABELS[k]] = k; });
     LABEL_CATEGORIES['通用密钥'] = 'secretKey'; // legacy exports before the rename
+    // Ownership is exported in Chinese and mapped back on import.
+    var OWNERSHIP_LABELS = { '个人': 'personal', '公司': 'company' };
+    function ownershipLabel(v) { return v === 'company' ? '公司' : (v === 'personal' ? '个人' : ''); }
     // Only export fields that belong to the entry's type. A record may carry
     // stale fields from a past type change (e.g. an API Key with leftover
     // username/password/url); those must not leak into readable exports.
     var VISIBLE_FIELDS = {
-      account: ['title', 'username', 'password', 'url', 'links', 'notes', 'accessPlugins'],
-      apikey: ['title', 'provider', 'apiKey', 'endpoint', 'expiry', 'notes', 'accessPlugins'],
-      secretKey: ['title', 'keyName', 'keyValue', 'notes', 'accessPlugins'],
-      other: ['title', 'content', 'notes', 'accessPlugins'],
-      wechatMp: ['title', 'appId', 'appSecret', 'token', 'encodingAesKey', 'serverUrl', 'notes', 'accessPlugins'],
-      wechatMini: ['title', 'appId', 'appSecret', 'uploadKey', 'domains', 'notes', 'accessPlugins']
+      account: ['title', 'ownership', 'username', 'password', 'url', 'links', 'notes', 'accessPlugins'],
+      apikey: ['title', 'ownership', 'provider', 'apiKey', 'endpoint', 'expiry', 'notes', 'accessPlugins'],
+      secretKey: ['title', 'ownership', 'keyName', 'keyValue', 'notes', 'accessPlugins'],
+      other: ['title', 'ownership', 'content', 'notes', 'accessPlugins'],
+      wechatMp: ['title', 'ownership', 'appId', 'appSecret', 'token', 'encodingAesKey', 'serverUrl', 'notes', 'accessPlugins'],
+      wechatMini: ['title', 'ownership', 'appId', 'appSecret', 'uploadKey', 'domains', 'notes', 'accessPlugins']
     };
     function fieldsFor(cat) { return VISIBLE_FIELDS[cat] || VISIBLE_FIELDS.account; }
     // Strip fields that do not belong to the entry's type. Applied inside
@@ -1043,7 +1063,7 @@ window.__ModuleLoader__.load({
     }
     // CSV shows the fields people actually read first; technical columns
     // (ID / timestamps) go last. Import maps by header label, so order is safe.
-    var CSV_COLS = ['title', 'category', 'username', 'password', 'url', 'provider',
+    var CSV_COLS = ['title', 'category', 'ownership', 'username', 'password', 'url', 'provider',
       'apiKey', 'endpoint', 'expiry', 'content', 'keyName', 'keyValue',
       'appId', 'appSecret', 'token', 'encodingAesKey', 'serverUrl', 'uploadKey', 'domains',
       'notes', 'links', 'accessPlugins', 'id', 'createdAt', 'updatedAt'];
@@ -1060,6 +1080,7 @@ window.__ModuleLoader__.load({
           if (c === 'links') v = formatLinks(n.links, arr);
           if (c === 'accessPlugins') v = formatAccess(n.accessPlugins);
           if (c === 'category') v = CATEGORY_LABELS[v] || v;
+          if (c === 'ownership') v = ownershipLabel(v);
           return csvEscape(v);
         }).join(','));
       });
@@ -1175,6 +1196,7 @@ window.__ModuleLoader__.load({
           var v = n[c];
           if (c === 'links') v = formatLinks(n.links, arr);
           if (c === 'accessPlugins') v = formatAccess(n.accessPlugins);
+          if (c === 'ownership') v = ownershipLabel(v);
           if (v == null || v === '') return;
           lines.push('| ' + (FIELD_LABELS[c] || c) + ' | ' + mdCell(v) + ' |');
         });
@@ -1240,7 +1262,8 @@ window.__ModuleLoader__.load({
       return cards.map(function (c, i) {
         var e = { id: 'import-' + Date.now() + '-' + i, title: c.title };
         Object.keys(c.fields).forEach(function (k) {
-          e[k] = k === 'category' ? (LABEL_CATEGORIES[c.fields[k]] || c.fields[k]) : c.fields[k];
+          e[k] = k === 'category' ? (LABEL_CATEGORIES[c.fields[k]] || c.fields[k])
+            : k === 'ownership' ? (OWNERSHIP_LABELS[c.fields[k]] || c.fields[k]) : c.fields[k];
         });
         return normalize(e);
       });
@@ -1514,7 +1537,7 @@ window.__ModuleLoader__.load({
         username: '', password: '', url: '',
         provider: '', apiKey: '', endpoint: '', expiry: '',
         content: '', keyName: '', keyValue: '',
-        links: [], accessPlugins: [],
+        ownership: 'personal', links: [], accessPlugins: [],
         appId: '', appSecret: '', token: '', encodingAesKey: '', serverUrl: '', uploadKey: '', domains: '',
         notes: ''
       };
@@ -1581,6 +1604,7 @@ window.__ModuleLoader__.load({
       var cat = e.category || 'account';
       var catMeta = CATEGORIES.filter(function (c) { return c.k === cat; })[0];
       var catLabel = catMeta ? t(catMeta.label) : t('catAccount');
+      var ownLabel = e.ownership === 'company' ? t('ownershipCompany') : t('ownershipPersonal');
       var linkChips = Array.isArray(e.links) && e.links.length ? e.links.map(function (id) {
         var target = (props.entries || []).filter(function (x) { return x.id === id; })[0];
         if (!target) return null;
@@ -1597,6 +1621,7 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'cv-card' },
         h('div', { className: 'cv-card-head' },
           h('span', { className: 'cv-badge cv-badge-' + cat }, catLabel),
+          h('span', { className: 'cv-badge cv-badge-own' + (e.ownership === 'company' ? ' cv-badge-company' : ''), title: t('fOwnership') }, ownLabel),
           h('span', { className: 'cv-card-title', title: e.title }, e.title),
           h('div', { className: 'cv-card-actions' },
             h('button', { className: 'cv-icon-btn', onClick: props.onEdit, title: t('edit'), 'aria-label': t('edit') }, '✎'),
@@ -1605,7 +1630,7 @@ window.__ModuleLoader__.load({
         ),
         h('div', { className: 'cv-card-body' },
           schemaOf(cat).slice(1).map(function (f) {
-            if (f.key === 'links' || f.key === 'accessPlugins') return null;
+            if (f.key === 'links' || f.key === 'accessPlugins' || f.key === 'ownership') return null;
             if (!e[f.key]) return null;
             return h(Field, {
               key: f.key, t: t, label: f.label, value: e[f.key],
@@ -1630,7 +1655,7 @@ window.__ModuleLoader__.load({
 
       // Only the essential fields show by default; the rest fold behind a
       // "More fields" toggle so short forms stay short and long forms compact.
-      var PRIMARY_KEYS = { title: 1, username: 1, password: 1, apiKey: 1, appId: 1, appSecret: 1, content: 1, keyName: 1, keyValue: 1, links: 1, accessPlugins: 1 };
+      var PRIMARY_KEYS = { title: 1, ownership: 1, username: 1, password: 1, apiKey: 1, appId: 1, appSecret: 1, content: 1, keyName: 1, keyValue: 1, links: 1, accessPlugins: 1 };
       var primary = fields.filter(function (f) { return PRIMARY_KEYS[f.key]; });
       var secondary = fields.filter(function (f) { return !PRIMARY_KEYS[f.key]; });
       var hasSecondary = secondary.some(function (f) { return !!d[f.key]; });
@@ -1770,6 +1795,11 @@ window.__ModuleLoader__.load({
                 h('button', { type: 'button', className: 'cv-btn', onClick: function () { addPlugin(accessOther); setAccessOther(''); } }, t('fAccessAdd'))
               )
             )
+          );
+        } else if (f.type === 'ownership') {
+          control = h('select', baseInput(f, { value: d.ownership || 'personal' }),
+            h('option', { value: 'personal' }, t('ownershipPersonal')),
+            h('option', { value: 'company' }, t('ownershipCompany'))
           );
         } else if (f.type === 'text' || f.type === 'date') {
           control = h('input', baseInput(f, { type: f.type === 'date' ? 'date' : 'text' }));
@@ -2674,6 +2704,7 @@ window.__ModuleLoader__.load({
       var loadedState = useState(false), loaded = loadedState[0], setLoaded = loadedState[1];
       var queryState = useState(''), query = queryState[0], setQuery = queryState[1];
       var filterState = useState('all'), filter = filterState[0], setFilter = filterState[1];
+      var ownFilterState = useState('all'), ownerFilter = ownFilterState[0], setOwnerFilter = ownFilterState[1];
       var sortState = useState('recent'), sort = sortState[0], setSort = sortState[1];
       var revealedState = useState({}), revealed = revealedState[0], setRevealed = revealedState[1];
       var editingState = useState(null), editing = editingState[0], setEditing = editingState[1];
@@ -2853,6 +2884,7 @@ window.__ModuleLoader__.load({
       var q = String(query).trim().toLowerCase();
       var list = entries.filter(function (e) {
         if (filter !== 'all' && (e.category || 'account') !== filter) return false;
+        if (ownerFilter !== 'all' && (e.ownership || 'personal') !== ownerFilter) return false;
         if (!q) return true;
         return searchText(e).indexOf(q) !== -1;
       });
@@ -2896,6 +2928,12 @@ window.__ModuleLoader__.load({
             h('div', { className: 'cv-chips' }, FILTERS.map(function (f) {
               return h('button', { key: f.k, className: 'cv-chip' + (filter === f.k ? ' cv-chip-on' : ''), onClick: function () { setFilter(f.k); } }, t(f.label));
             })),
+            h('div', { className: 'cv-chips cv-owner-chips' },
+              h('span', { className: 'cv-sort-label' }, t('fOwnership')),
+              [{ k: 'all', label: 'ownershipAll' }, { k: 'personal', label: 'ownershipPersonal' }, { k: 'company', label: 'ownershipCompany' }].map(function (o) {
+                return h('button', { key: o.k, className: 'cv-chip' + (ownerFilter === o.k ? ' cv-chip-on' : ''), onClick: function () { setOwnerFilter(o.k); } }, t(o.label));
+              })
+            ),
             h('div', { className: 'cv-sort' },
               h('span', { className: 'cv-sort-label' }, t('sort')),
               h('select', { className: 'cv-select', value: sort, onChange: function (ev) { setSort(ev.target.value); } },
