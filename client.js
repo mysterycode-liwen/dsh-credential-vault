@@ -15,7 +15,7 @@ window.__ModuleLoader__.load({
     // whatever port the Web GUI is on.
     var API = 'dsh-credential-vault/';
     /** Plugin version shown in Settings; keep in sync with package.json on release. */
-    var VERSION = '1.8.2';
+    var VERSION = '1.8.3';
 
     // Compare two semver-ish strings: -1 (left older), 0 (equal), 1 (left newer).
     // Used to decide "update available" against THIS client's version, so the
@@ -396,7 +396,7 @@ window.__ModuleLoader__.load({
       '.cv-title{margin:0;font-size:21px;font-weight:650;letter-spacing:.2px}',
       '.cv-sub{margin:3px 0 0;color:var(--cv-t2);font-size:13px}',
       '.cv-notice{margin-top:18px;padding:10px 14px;border-radius:10px;background:var(--cv-l1);border:1px solid var(--cv-b1);color:var(--cv-t2);font-size:12.5px;line-height:1.6}',
-      '.cv-toolbar{margin-top:18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}',
+      '.cv-toolbar{margin-top:12px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}',
       '.cv-search{flex:1;min-width:220px;padding:9px 13px;border-radius:9px;border:1px solid var(--cv-b1);background:var(--cv-l1);color:var(--cv-t1);font-size:13px;outline:none}',
       '.cv-search:focus{border-color:var(--cv-brand)}',
       '.cv-chips{display:flex;gap:6px;flex-wrap:wrap}',
@@ -406,6 +406,7 @@ window.__ModuleLoader__.load({
       '.cv-chip-on{background:var(--cv-brand);border-color:var(--cv-brand);color:var(--cv-bg)}',
       '.cv-chip-on:hover{background:var(--cv-brand);border-color:var(--cv-brand);color:var(--cv-bg);box-shadow:0 2px 8px rgba(0,0,0,.18)}',
       '.cv-owner-chips{margin-left:2px}',
+      '.cv-owner-bar{margin-top:18px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
       '.cv-badge-own{background:var(--cv-l2);color:var(--cv-t1)}',
       '.cv-badge-company{background:#0a84ff;color:#fff}',
       '.cv-reveal{display:flex;gap:6px;margin-left:auto}',
@@ -2969,17 +2970,17 @@ window.__ModuleLoader__.load({
             )
           ),
           h('div', { className: 'cv-notice' }, 'ⓘ ', t('localNotice')),
+          h('div', { className: 'cv-owner-chips cv-owner-bar' },
+            h('span', { className: 'cv-sort-label' }, t('fOwnership')),
+            [{ k: 'all', label: 'ownershipAll' }, { k: 'personal', label: 'ownershipPersonal' }, { k: 'company', label: 'ownershipCompany' }].map(function (o) {
+              return h('button', { key: o.k, className: 'cv-chip' + (ownerFilter === o.k ? ' cv-chip-on' : ''), onClick: function () { setOwnerFilter(o.k); } }, t(o.label));
+            })
+          ),
           h('div', { className: 'cv-toolbar' },
             h('input', { className: 'cv-search', placeholder: t('search'), value: query, onChange: function (ev) { setQuery(ev.target.value); } }),
             h('div', { className: 'cv-chips' }, FILTERS.map(function (f) {
               return h('button', { key: f.k, className: 'cv-chip' + (filter === f.k ? ' cv-chip-on' : ''), onClick: function () { setFilter(f.k); } }, t(f.label));
             })),
-            h('div', { className: 'cv-chips cv-owner-chips' },
-              h('span', { className: 'cv-sort-label' }, t('fOwnership')),
-              [{ k: 'all', label: 'ownershipAll' }, { k: 'personal', label: 'ownershipPersonal' }, { k: 'company', label: 'ownershipCompany' }].map(function (o) {
-                return h('button', { key: o.k, className: 'cv-chip' + (ownerFilter === o.k ? ' cv-chip-on' : ''), onClick: function () { setOwnerFilter(o.k); } }, t(o.label));
-              })
-            ),
             h('div', { className: 'cv-sort' },
               h('span', { className: 'cv-sort-label' }, t('sort')),
               h('select', { className: 'cv-select', value: sort, onChange: function (ev) { setSort(ev.target.value); } },
