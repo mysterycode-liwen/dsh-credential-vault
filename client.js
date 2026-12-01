@@ -15,7 +15,7 @@ window.__ModuleLoader__.load({
     // whatever port the Web GUI is on.
     var API = 'dsh-credential-vault/';
     /** Plugin version shown in Settings; keep in sync with package.json on release. */
-    var VERSION = '1.8.0';
+    var VERSION = '1.8.1';
 
     // Compare two semver-ish strings: -1 (left older), 0 (equal), 1 (left newer).
     // Used to decide "update available" against THIS client's version, so the
@@ -480,6 +480,10 @@ window.__ModuleLoader__.load({
       '.cv-access-x{border:none;background:transparent;color:var(--cv-t2);cursor:pointer;font-size:14px;line-height:1;padding:0 2px}',
       '.cv-access-add{display:flex;gap:6px;align-items:center;margin-top:6px}',
       '.cv-access-add select,.cv-access-add input{flex:1;min-width:0;padding:7px 9px;font-size:12.5px;border-radius:8px;border:1px solid var(--cv-b1);background:var(--cv-l1);color:var(--cv-t1)}',
+      '.cv-owner-toggle{display:flex;gap:6px}',
+      '.cv-owner-opt{flex:1;padding:9px 10px;border-radius:9px;border:1px solid var(--cv-b1);background:var(--cv-l1);color:var(--cv-t2);font-size:13px;font-family:inherit;cursor:pointer;transition:background .16s,color .16s,border-color .16s}',
+      '.cv-owner-opt:hover{background:var(--cv-l2)}',
+      '.cv-owner-opt-on{background:var(--cv-brand);border-color:var(--cv-brand);color:var(--cv-bg);font-weight:600}',
       '.cv-card-title{font-weight:600;font-size:14.5px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
       '.cv-card-actions{display:flex;gap:4px}',
       '.cv-icon-btn{width:28px;height:28px;border-radius:7px;border:1px solid transparent;background:transparent;color:var(--cv-t2);cursor:pointer;font-size:14px;line-height:1;display:flex;align-items:center;justify-content:center}',
@@ -1797,9 +1801,21 @@ window.__ModuleLoader__.load({
             )
           );
         } else if (f.type === 'ownership') {
-          control = h('select', baseInput(f, { value: d.ownership || 'personal' }),
-            h('option', { value: 'personal' }, t('ownershipPersonal')),
-            h('option', { value: 'company' }, t('ownershipCompany'))
+          // Native <select> popups can misalign inside a scrollable modal in
+          // Chromium/Electron, making the option unclickable. Two explicit
+          // toggle buttons avoid the popup layer entirely.
+          var own = d.ownership || 'personal';
+          control = h('div', { className: 'cv-owner-toggle' },
+            h('button', {
+              type: 'button',
+              className: 'cv-owner-opt' + (own === 'personal' ? ' cv-owner-opt-on' : ''),
+              onClick: function () { onChange('ownership', 'personal'); }
+            }, t('ownershipPersonal')),
+            h('button', {
+              type: 'button',
+              className: 'cv-owner-opt' + (own === 'company' ? ' cv-owner-opt-on' : ''),
+              onClick: function () { onChange('ownership', 'company'); }
+            }, t('ownershipCompany'))
           );
         } else if (f.type === 'text' || f.type === 'date') {
           control = h('input', baseInput(f, { type: f.type === 'date' ? 'date' : 'text' }));
