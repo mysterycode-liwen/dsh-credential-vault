@@ -15,7 +15,7 @@ window.__ModuleLoader__.load({
     // whatever port the Web GUI is on.
     var API = 'dsh-credential-vault/';
     /** Plugin version shown in Settings; keep in sync with package.json on release. */
-    var VERSION = '1.8.4';
+    var VERSION = '1.8.5';
 
     // Compare two semver-ish strings: -1 (left older), 0 (equal), 1 (left newer).
     // Used to decide "update available" against THIS client's version, so the
@@ -478,19 +478,10 @@ window.__ModuleLoader__.load({
       '.cv-access-hint{font-size:11.5px;color:var(--cv-t2);margin:2px 0 6px;line-height:1.45}',
       '.cv-access-chips{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0}',
       '.cv-access-chip{display:inline-flex;align-items:center;gap:4px;padding:4px 6px 4px 9px;border-radius:999px;background:var(--cv-l2);border:1px solid var(--cv-b1);color:var(--cv-brand);font-size:11.5px}',
-      '.cv-access-x{border:none;background:transparent;color:var(--cv-t2);cursor:pointer;font-size:14px;line-height:1;padding:0 2px}',
-      '.cv-access-add{display:flex;gap:6px;align-items:center;margin-top:6px}',
       '.cv-access-opt{width:100%;text-align:left;border:none;background:transparent;color:inherit;font-family:inherit;font-size:12.5px;cursor:pointer}',
       '.cv-access-opt:hover:not(:disabled){background:var(--cv-l2)}',
       '.cv-access-opt:disabled{opacity:.55;cursor:default}',
       '.cv-access-opt-on{color:var(--cv-brand);font-weight:600}',
-      '.cv-access-custom{padding:6px 8px;border-top:1px solid var(--cv-b1)}',
-      '.cv-access-add input{flex:1;min-width:0;padding:7px 9px;font-size:12.5px;border-radius:8px;border:1px solid var(--cv-b1);background:var(--cv-l1);color:var(--cv-t1)}',
-      '.cv-access-known{flex-wrap:wrap}',
-      '.cv-access-known-btn{padding:6px 10px;border-radius:8px;border:1px solid var(--cv-b1);background:var(--cv-l1);color:var(--cv-brand);font-size:12px;font-family:inherit;cursor:pointer}',
-      '.cv-access-known-btn:hover:not(:disabled){background:var(--cv-l2)}',
-      '.cv-access-known-btn:disabled{opacity:.55;cursor:default}',
-      '.cv-access-known-on{border-color:var(--cv-brand)}',
       '.cv-owner-toggle{display:flex;gap:6px}',
       '.cv-owner-opt{flex:1;padding:9px 10px;border-radius:9px;border:1px solid var(--cv-b1);background:var(--cv-l1);color:var(--cv-t2);font-size:13px;font-family:inherit;cursor:pointer;transition:background .16s,color .16s,border-color .16s}',
       '.cv-owner-opt:hover{background:var(--cv-l2)}',
@@ -1703,7 +1694,6 @@ window.__ModuleLoader__.load({
       var lkOpenState = useState(false), linksOpen = lkOpenState[0], setLinksOpen = lkOpenState[1];
       var lkQueryState = useState(''), linkQuery = lkQueryState[0], setLinkQuery = lkQueryState[1];
       var lkTypeState = useState('all'), linkType = lkTypeState[0], setLinkType = lkTypeState[1];
-      var acOtherState = useState(''), accessOther = acOtherState[0], setAccessOther = acOtherState[1];
       var acOpenState = useState(false), accessOpen = acOpenState[0], setAccessOpen = acOpenState[1];
       var acRef = useRef(null);
       var lkRef = useRef(null);
@@ -1812,44 +1802,33 @@ window.__ModuleLoader__.load({
           var known = [
             { id: 'dsh-mail', label: t('fAccessDshMail') }
           ];
-          function addPlugin(id) {
-            id = String(id || '').trim();
-            if (id && cur.indexOf(id) < 0) { cur.push(id); onChange('accessPlugins', cur); }
+          function pluginLabel(id) {
+            var kn = known.filter(function (k) { return k.id === id; })[0];
+            return kn ? kn.label : id;
           }
-          function removePlugin(id) { onChange('accessPlugins', cur.filter(function (x) { return x !== id; })); }
+          function choosePlugin(id) {
+            onChange('accessPlugins', id ? [id] : []);
+            setAccessOpen(false);
+          }
           control = h('div', { className: 'cv-link-picker', ref: acRef },
             h('div', { className: 'cv-access-hint' }, t('fAccessPluginsHint')),
-            h('div', { className: 'cv-access-chips' },
-              cur.length ? cur.map(function (id) {
-                var kn = known.filter(function (k) { return k.id === id; })[0];
-                return h('span', { key: id, className: 'cv-access-chip' },
-                  h('span', null, '🔌 ' + (kn ? kn.label : id)),
-                  h('button', { type: 'button', className: 'cv-access-x', title: t('fAccessRemove'), onClick: function () { removePlugin(id); } }, '×')
-                );
-              }) : h('span', { className: 'cv-access-hint' }, t('fAccessNone'))
-            ),
             h('button', {
               type: 'button', className: 'cv-link-trigger' + (accessOpen ? ' cv-link-trigger-on' : ''),
               onClick: function () { setAccessOpen(!accessOpen); }
             },
-              h('span', null, '+ ' + t('fAccessAdd')),
+              h('span', null, cur.length ? cur.map(pluginLabel).join('、') : t('fAccessNone')),
               h('span', { className: 'cv-link-caret' }, accessOpen ? '▴' : '▾')
             ),
             accessOpen ? h('div', { className: 'cv-link-popover' },
               h('div', { className: 'cv-link-options' },
-                known.map(function (k) {
-                  var added = cur.indexOf(k.id) >= 0;
+                [{ id: '', label: t('fAccessNone') }].concat(known).map(function (k) {
+                  var on = k.id ? (cur.indexOf(k.id) >= 0) : (cur.length === 0);
                   return h('button', {
-                    type: 'button', key: k.id,
-                    className: 'cv-link-opt cv-access-opt' + (added ? ' cv-access-opt-on' : ''),
-                    disabled: added,
-                    onClick: function () { addPlugin(k.id); }
-                  }, (added ? '✓ ' : '+ ') + k.label);
+                    type: 'button', key: k.id || 'none',
+                    className: 'cv-link-opt cv-access-opt' + (on ? ' cv-access-opt-on' : ''),
+                    onClick: function () { choosePlugin(k.id); }
+                  }, (on ? '✓ ' : '') + k.label);
                 })
-              ),
-              h('div', { className: 'cv-access-add cv-access-custom' },
-                h('input', { type: 'text', placeholder: t('fAccessOtherPh'), value: accessOther, onChange: function (ev) { setAccessOther(ev.target.value); } }),
-                h('button', { type: 'button', className: 'cv-btn', onClick: function () { addPlugin(accessOther); setAccessOther(''); } }, t('fAccessAdd'))
               )
             ) : null
           );
