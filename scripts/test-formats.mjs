@@ -14,7 +14,8 @@ const factory = new Function('window', `
   return { normalize, buildBackup, buildCsv, parseCsv, parseBackup,
            buildMarkdown, parseMarkdown, parseImport, EXPORT_COLS, FIELD_LABELS,
            encryptBackup, decryptBackup, detectEncrypted, ENC_FORMAT,
-           linkCandidates, LINK_CATEGORIES, pruneLinksForOwnership };
+           linkCandidates, LINK_CATEGORIES, pruneLinksForOwnership,
+           installedPluginIds, registeredPlugins, pluginShortId, samePlugin, pluginLabel, formatAccess };
 `);
 const api = factory({
   localStorage: { getItem() { return null; }, setItem() {} },
@@ -189,16 +190,45 @@ const noGrant = api.normalize({ id: 'id-nogrant', title: '私有账号', categor
 assert(noGrant.accessPlugins === undefined, 'entry without a grant carries no accessPlugins');
 const grantedCsv = api.buildCsv([granted]);
 assert(grantedCsv.indexOf('可访问插件') !== -1, 'CSV has the 可访问插件 header');
-assert(grantedCsv.indexOf('邮箱 (dsh-mail)') !== -1, 'CSV shows a friendly plugin name');
+assert(grantedCsv.indexOf('dsh-mail') !== -1, 'CSV shows the detected plugin short id');
 eqEntries(api.parseCsv(grantedCsv), [granted], 'csv round-trip with accessPlugins');
 const grantedMd = api.buildMarkdown([granted]);
-assert(grantedMd.indexOf('| 可访问插件 | 邮箱 (dsh-mail) |') !== -1, 'markdown card shows 可访问插件');
+assert(grantedMd.indexOf('| 可访问插件 | dsh-mail |') !== -1, 'markdown card shows 可访问插件');
 eqEntries(api.parseMarkdown(grantedMd), [granted], 'markdown round-trip with accessPlugins');
 const grantedStripped = grantedMd.split('\n').filter((l) => l.indexOf('<!-- cv:') === -1).join('\n');
 const fromCardsAccess = api.parseMarkdown(grantedStripped);
 assert(Array.isArray(fromCardsAccess[0].accessPlugins) && fromCardsAccess[0].accessPlugins[0] === 'dsh-mail',
   'hand-edited card recovers the plugin id');
 eqEntries(api.parseBackup(JSON.stringify(api.buildBackup([granted]))), [granted], 'json round-trip with accessPlugins');
+
+console.log('\n== Self-registered plugin detection (no hardcoded list) ==');
+const REG_KEY = '@mysterycode-liwen/dsh-credential-vault/registry/v1';
+const detectApi = factory({
+  localStorage: { getItem() { return null; }, setItem() {} },
+  crypto: globalThis.crypto,
+  [REG_KEY]: { version: 1, plugins: [
+    { id: '@mysterycode-liwen/dsh-mail', label: '邮箱 (dsh-mail)' },
+    { id: 'local-dev-plugin', label: 'My Local Plugin' },
+    { id: '@mysterycode-liwen/dsh-credential-vault', label: 'Vault' },
+    { id: '@mysterycode-liwen/dsh-mail', label: 'duplicate' },
+  ] },
+});
+const detected = detectApi.installedPluginIds();
+assert(detected.indexOf('@mysterycode-liwen/dsh-mail') !== -1, 'detects a self-registered plugin from any scope');
+assert(detected.indexOf('local-dev-plugin') !== -1, 'detects an unscoped/local-dev plugin id');
+assert(detected.indexOf('@mysterycode-liwen/dsh-credential-vault') === -1, 'excludes the vault itself');
+assert(detected.filter((x) => x === '@mysterycode-liwen/dsh-mail').length === 1, 'dedupes repeated ids');
+const regs = detectApi.registeredPlugins();
+assert(regs[0].label === '邮箱 (dsh-mail)', 'keeps the label a plugin declared');
+assert(detectApi.pluginShortId('@scope/dsh-mail') === 'dsh-mail', 'short id extracted from scoped package');
+assert(detectApi.samePlugin('@scope/dsh-mail', 'dsh-mail') === true, 'scoped and short ids match generically');
+assert(detectApi.samePlugin('dsh-mail', 'dsh-other') === false, 'different plugins do not match');
+assert(detectApi.samePlugin('', 'dsh-mail') === false, 'empty id does not match');
+assert(detectApi.pluginLabel('@mysterycode-liwen/dsh-mail') === '邮箱 (dsh-mail)', 'pluginLabel uses the registered friendly label');
+assert(detectApi.pluginLabel('never-registered') === 'never-registered', 'unregistered id falls back to short id');
+assert(detectApi.formatAccess(['@scope/unknown-one', 'plain-local-plugin']) === 'unknown-one、plain-local-plugin', 'formatAccess uses short ids for unknown plugins');
+const noneDetected = factory({ localStorage: { getItem() { return null; }, setItem() {} }, crypto: globalThis.crypto }).installedPluginIds();
+assert(Array.isArray(noneDetected) && noneDetected.length === 0, 'no registry -> empty detection (no crash)');
 
 console.log('\n== WeChat categories round-trip ==');
 const wxMp = api.normalize(sample[3]);

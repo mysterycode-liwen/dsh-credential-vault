@@ -15,7 +15,7 @@ window.__ModuleLoader__.load({
     // whatever port the Web GUI is on.
     var API = 'dsh-credential-vault/';
     /** Plugin version shown in Settings; keep in sync with package.json on release. */
-    var VERSION = '1.8.5';
+    var VERSION = '1.8.6';
 
     // Compare two semver-ish strings: -1 (left older), 0 (equal), 1 (left newer).
     // Used to decide "update available" against THIS client's version, so the
@@ -482,6 +482,10 @@ window.__ModuleLoader__.load({
       '.cv-access-opt:hover:not(:disabled){background:var(--cv-l2)}',
       '.cv-access-opt:disabled{opacity:.55;cursor:default}',
       '.cv-access-opt-on{color:var(--cv-brand);font-weight:600}',
+      '.cv-access-custom{display:flex;gap:6px;margin-top:8px}',
+      '.cv-access-input{flex:1;min-width:0;padding:7px 9px;border-radius:8px;border:1px solid var(--cv-b1);background:var(--cv-l1);color:var(--cv-t1);font-size:12.5px;font-family:inherit}',
+      '.cv-access-add{padding:7px 12px;border-radius:8px;border:1px solid var(--cv-brand);background:var(--cv-brand);color:#fff;font-size:12.5px;cursor:pointer}',
+      '.cv-access-add:disabled{opacity:.5;cursor:default}',
       '.cv-owner-toggle{display:flex;gap:6px}',
       '.cv-owner-opt{flex:1;padding:9px 10px;border-radius:9px;border:1px solid var(--cv-b1);background:var(--cv-l1);color:var(--cv-t2);font-size:13px;font-family:inherit;cursor:pointer;transition:background .16s,color .16s,border-color .16s}',
       '.cv-owner-opt:hover{background:var(--cv-l2)}',
@@ -758,18 +762,10 @@ window.__ModuleLoader__.load({
               var title = criteria && typeof criteria.title === 'string' ? criteria.title.toLowerCase() : '';
               var limit = criteria && criteria.limit ? Math.min(Number(criteria.limit) || 100, 500) : 100;
               var callerId = criteria && typeof criteria.callerId === 'string' && criteria.callerId.trim() ? criteria.callerId.trim() : '';
-              var callerAliases = { 'dsh-mail': 1, '@mysterycode-liwen/dsh-mail': 1 };
               function allowedFor(ap) {
                 if (!callerId) return false;              // anonymous caller -> nothing (default invisible)
                 if (!Array.isArray(ap) || !ap.length) return false; // no grant -> nothing
-                return ap.some(function (id) {
-                  var s = String(id || '').trim();
-                  if (!s) return false;
-                  if (s === callerId) return true;
-                  // treat the mail plugin id and its short alias as equivalent
-                  if (callerAliases[s] && callerAliases[callerId]) return true;
-                  return false;
-                });
+                return ap.some(function (id) { return samePlugin(id, callerId); });
               }
               var all = loadEntries();          // REAL entries incl. secrets, from localStorage
               var SECRET_KEYS = ['password', 'apiKey', 'content', 'appSecret', 'token',
@@ -1084,12 +1080,51 @@ window.__ModuleLoader__.load({
         return target && target.title ? target.title + '(' + id + ')' : String(id);
       }).join('、');
     }
-    // Render accessible plugin IDs in exports; known ones get friendly names.
-    // Friendly names for the plugins we know about; other ids show as-is.
-    var ACCESS_PLUGIN_NAMES = { 'dsh-mail': '邮箱 (dsh-mail)', '@mysterycode-liwen/dsh-mail': '邮箱 (dsh-mail)' };
+    // ---- Installed-plugin detection -------------------------------------
+    // Plugins self-register into a global registry when they create a vault
+    // bridge client. The vault reads it to offer authorizable targets: no
+    // hardcoded plugin list, no npm-scope filter, no vault release needed when
+    // a new plugin is written. Plugins that are not loaded/published yet can
+    // still be authorized by typing their id in the picker's free-input box.
+    var SELF_PLUGIN_ID = '@mysterycode-liwen/dsh-credential-vault';
+    var REGISTRY_KEY = '@mysterycode-liwen/dsh-credential-vault/registry/v1';
+    function registeredPlugins() {
+      var out = [];
+      try {
+        var g = (typeof window !== 'undefined' && window) ? window[REGISTRY_KEY] : null;
+        var rows = g && Array.isArray(g.plugins) ? g.plugins : [];
+        for (var i = 0; i < rows.length; i++) {
+          var id = rows[i] && typeof rows[i].id === 'string' ? rows[i].id.trim() : '';
+          if (!id || id === SELF_PLUGIN_ID) continue;
+          var label = rows[i] && typeof rows[i].label === 'string' && rows[i].label.trim()
+            ? rows[i].label.trim() : pluginShortId(id);
+          if (!out.some(function (p) { return p.id === id; })) out.push({ id: id, label: label });
+        }
+      } catch (e) {}
+      return out;
+    }
+    function installedPluginIds() {
+      return registeredPlugins().map(function (p) { return p.id; });
+    }
+    function pluginShortId(id) {
+      var s = String(id || '').trim();
+      var slash = s.lastIndexOf('/');
+      return slash >= 0 ? s.slice(slash + 1) : s;
+    }
+    // Compare plugin ids generically: a scoped package id and its short form
+    // (e.g. @scope/dsh-mail and dsh-mail) refer to the same plugin.
+    function samePlugin(a, b) {
+      if (!a || !b) return false;
+      if (a === b) return true;
+      return pluginShortId(a) === pluginShortId(b);
+    }
+    function pluginLabel(id) {
+      var found = registeredPlugins().filter(function (p) { return samePlugin(p.id, id); })[0];
+      return found ? found.label : pluginShortId(id);
+    }
     function formatAccess(list) {
       if (!Array.isArray(list) || !list.length) return '';
-      return list.map(function (id) { return ACCESS_PLUGIN_NAMES[id] || id; }).join('、');
+      return list.map(function (id) { return pluginLabel(id); }).join('、');
     }
     // CSV shows the fields people actually read first; technical columns
     // (ID / timestamps) go last. Import maps by header label, so order is safe.
@@ -1645,8 +1680,7 @@ window.__ModuleLoader__.load({
         }, '🔗 ' + target.title + (tc ? ' · ' + t(tc.label) : ''));
       }).filter(Boolean) : [];
       var accessChips = Array.isArray(e.accessPlugins) && e.accessPlugins.length ? e.accessPlugins.map(function (id) {
-        var kn = ACCESS_PLUGIN_NAMES[id];
-        return h('span', { key: id, className: 'cv-access-chip' }, '🔌 ' + (kn ? kn : id));
+        return h('span', { key: id, className: 'cv-access-chip', title: id }, '🔌 ' + pluginLabel(id));
       }) : [];
       return h('div', { className: 'cv-card' },
         h('div', { className: 'cv-card-head' },
@@ -1695,6 +1729,7 @@ window.__ModuleLoader__.load({
       var lkQueryState = useState(''), linkQuery = lkQueryState[0], setLinkQuery = lkQueryState[1];
       var lkTypeState = useState('all'), linkType = lkTypeState[0], setLinkType = lkTypeState[1];
       var acOpenState = useState(false), accessOpen = acOpenState[0], setAccessOpen = acOpenState[1];
+      var acInputState = useState(''), acInput = acInputState[0], setAcInput = acInputState[1];
       var acRef = useRef(null);
       var lkRef = useRef(null);
       useEffect(function () {
@@ -1799,13 +1834,9 @@ window.__ModuleLoader__.load({
           );
         } else if (f.type === 'access') {
           var cur = Array.isArray(d.accessPlugins) ? d.accessPlugins.slice() : [];
-          var known = [
-            { id: 'dsh-mail', label: t('fAccessDshMail') }
-          ];
-          function pluginLabel(id) {
-            var kn = known.filter(function (k) { return k.id === id; })[0];
-            return kn ? kn.label : id;
-          }
+          // Plugins that created a vault bridge client self-register here;
+          // no hardcoded list, so a new plugin needs no vault change/release.
+          var known = registeredPlugins();
           function choosePlugin(id) {
             onChange('accessPlugins', id ? [id] : []);
             setAccessOpen(false);
@@ -1826,9 +1857,31 @@ window.__ModuleLoader__.load({
                   return h('button', {
                     type: 'button', key: k.id || 'none',
                     className: 'cv-link-opt cv-access-opt' + (on ? ' cv-access-opt-on' : ''),
+                    title: k.id || undefined,
                     onClick: function () { choosePlugin(k.id); }
                   }, (on ? '✓ ' : '') + k.label);
                 })
+              ),
+              h('div', { className: 'cv-access-custom' },
+                h('input', {
+                  type: 'text', className: 'cv-access-input',
+                  placeholder: t('fAccessOtherPh'), value: acInput,
+                  onChange: function (ev) { setAcInput(ev.target.value); },
+                  onKeyDown: function (ev) {
+                    if (ev.key === 'Enter' && acInput.trim()) {
+                      onChange('accessPlugins', [acInput.trim()]);
+                      setAcInput(''); setAccessOpen(false);
+                    }
+                  }
+                }),
+                h('button', {
+                  type: 'button', className: 'cv-access-add',
+                  disabled: !acInput.trim(),
+                  onClick: function () {
+                    onChange('accessPlugins', [acInput.trim()]);
+                    setAcInput(''); setAccessOpen(false);
+                  }
+                }, t('fAccessAdd'))
               )
             ) : null
           );

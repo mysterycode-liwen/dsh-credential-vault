@@ -27,7 +27,9 @@
  *   never auto-authorises: each session is one-time use and expires in 60s.
  *
  * USAGE
- *   const vault = createVaultV1Client({ callerId: 'my-plugin-id' }); // REQUIRED for scoped reads
+ *   const vault = createVaultV1Client({ callerId: 'my-plugin-id', label: 'My Plugin' });
+ *   // callerId: REQUIRED for scoped reads. label: optional, shown in the vault picker.
+ *   // Creating the client auto-registers this plugin in the vault's target list.
  *   if (vault.isAvailable()) {
  *     const entries = await vault.query({ category: 'account', title: 'qq' });
  *     const secret = vault.secretOf(entries[0]);  // real password / key value
@@ -43,6 +45,24 @@ function createVaultV1Client(options) {
   var callerId = typeof options.callerId === 'string' && options.callerId.trim() ? options.callerId.trim() : '';
   var win = options.window || (typeof window !== 'undefined' ? window : null);
   var BRIDGE_KEY = '@mysterycode-liwen/dsh-credential-vault/bridge/v1';
+  var REGISTRY_KEY = '@mysterycode-liwen/dsh-credential-vault/registry/v1';
+  // Announce this plugin to the vault's authorizable-target picker. This is
+  // plain global bookkeeping, independent of whether the vault is installed,
+  // so a plugin author only has to create the client as usual -- no extra step
+  // and no vault release when a new plugin appears.
+  function selfRegister() {
+    try {
+      if (!win) return;
+      var g = win[REGISTRY_KEY];
+      if (!g || !Array.isArray(g.plugins)) { g = { version: 1, plugins: [] }; win[REGISTRY_KEY] = g; }
+      if (!callerId) return;
+      var label = (typeof options.label === 'string' && options.label.trim()) ? options.label.trim() : callerId;
+      for (var i = 0; i < g.plugins.length; i++) {
+        if (g.plugins[i] && g.plugins[i].id === callerId) return;
+      }
+      g.plugins.push({ id: callerId, label: label });
+    } catch (e) {}
+  }
 
   function cryptoObj() {
     return (win && win.crypto) || (typeof globalThis !== 'undefined' && globalThis.crypto) || null;
@@ -156,6 +176,7 @@ function createVaultV1Client(options) {
     return '';
   }
 
+  selfRegister();
   return {
     version: 1,
     isAvailable: isAvailable,

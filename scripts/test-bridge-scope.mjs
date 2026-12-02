@@ -98,6 +98,20 @@ async function main() {
   try { await noVault.query({ category: 'account' }); } catch (e) { rejected = e.message === 'NOT_INSTALLED'; }
   assert(rejected, 'without the vault the query rejects NOT_INSTALLED');
 
+  // 8. Creating a bridge client self-registers the plugin (id + label) into the
+  //    global registry the vault picker reads -- even when the vault is absent.
+  const REG_KEY = '@mysterycode-liwen/dsh-credential-vault/registry/v1';
+  const regWin = { crypto: webcrypto, localStorage: { getItem() { return null; }, setItem() {} },
+    TextEncoder, TextDecoder, btoa, atob };
+  createClient({ callerId: 'local-dev-plugin', label: 'My Local Tool', window: regWin });
+  createClient({ callerId: 'local-dev-plugin', label: 'dup', window: regWin });
+  const reg = regWin[REG_KEY];
+  assert(reg && Array.isArray(reg.plugins) && reg.plugins.length === 1, 'client self-registers exactly once');
+  assert(reg.plugins[0].id === 'local-dev-plugin' && reg.plugins[0].label === 'My Local Tool',
+    'registry stores the declared id and label');
+  createClient({ callerId: 'second-plugin', window: regWin });
+  assert(regWin[REG_KEY].plugins.length === 2, 'a second plugin is appended to the registry');
+
   console.log('\n' + (failures === 0 ? 'ALL PASS' : failures + ' FAILURES'));
   process.exit(failures === 0 ? 0 : 1);
 }
