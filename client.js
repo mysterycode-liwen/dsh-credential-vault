@@ -15,7 +15,7 @@ window.__ModuleLoader__.load({
     // whatever port the Web GUI is on.
     var API = 'dsh-credential-vault/';
     /** Plugin version shown in Settings; keep in sync with package.json on release. */
-    var VERSION = '1.8.6';
+    var VERSION = '1.8.7';
 
     // Compare two semver-ish strings: -1 (left older), 0 (equal), 1 (left newer).
     // Used to decide "update available" against THIS client's version, so the
@@ -64,6 +64,7 @@ window.__ModuleLoader__.load({
         fExpiry: 'Expires on (optional)',
         fContent: 'Content / secret', fContentPh: 'Recovery codes, license key, certificate, PIN…',
         fNotes: 'Notes (optional)', fNotesPh: 'Any extra info…',
+        fCustomFields: 'Custom fields', fCustomFieldsHint: 'Add your own fields — text or secret — to this credential.', fCustomNone: 'No custom fields yet', fCustomName: 'Field name', fCustomNamePh: 'e.g. Backup code', fCustomTypeText: 'Text', fCustomTypeSecret: 'Secret', fCustomAdd: 'Add field', fCustomRemove: 'Remove field',
         fAccessPlugins: 'Accessible plugins', fAccessPluginsHint: 'Only these plugins may read this credential through the vault bridge. Default: none (invisible to all plugins).', fAccessNone: 'No plugins', fAccessDshMail: 'Email (dsh-mail)', fAccessOther: 'Other plugin ID…', fAccessOtherPh: 'plugin-id', fAccessAdd: 'Add', fAccessRemove: 'Remove',
         fLinks: 'Linked credentials', linkNone: 'No API Key / Key / Other credentials yet', linkMissing: 'Linked credential no longer exists', linkPlaceholder: 'Select credentials…', linkSearch: 'Search by name…', linkSelected: 'selected', linkNoMatch: 'No matching credentials', linkClear: 'Clear',
         fAppId: 'AppID', fAppIdPh: 'wx…',
@@ -197,6 +198,7 @@ window.__ModuleLoader__.load({
         fExpiry: '到期日期（可选）',
         fContent: '内容 / 密钥', fContentPh: '恢复码、许可证、证书、PIN…',
         fNotes: '备注（可选）', fNotesPh: '其他信息…',
+        fCustomFields: '自定义字段', fCustomFieldsHint: '为这条凭据添加自己的字段，支持文本和密钥两种类型。', fCustomNone: '暂无自定义字段', fCustomName: '字段名称', fCustomNamePh: '例如：备用码', fCustomTypeText: '文本', fCustomTypeSecret: '密钥', fCustomAdd: '添加字段', fCustomRemove: '移除字段',
         fAccessPlugins: '可访问插件', fAccessPluginsHint: '只有这些插件能通过保险箱桥读取本凭据。默认无（对所有插件不可见）。', fAccessNone: '未授权任何插件', fAccessDshMail: '邮箱（dsh-mail）', fAccessOther: '其它插件 ID…', fAccessOtherPh: '插件 ID', fAccessAdd: '添加', fAccessRemove: '移除',
         fLinks: '关联凭据', linkNone: '还没有 API Key / 密钥 / 其他凭据', linkMissing: '关联的凭据已不存在', linkPlaceholder: '选择凭据…', linkSearch: '按名称搜索…', linkSelected: '项已选', linkNoMatch: '没有匹配的凭据', linkClear: '清空',
         fAppId: 'AppID', fAppIdPh: 'wx…',
@@ -339,7 +341,8 @@ window.__ModuleLoader__.load({
         { key: 'ownership', label: 'fOwnership', type: 'ownership' },
         { key: 'content', label: 'fContent', ph: 'fContentPh', type: 'secretarea', mono: true },
         { key: 'accessPlugins', label: 'fAccessPlugins', type: 'access' },
-        { key: 'notes', label: 'fNotes', ph: 'fNotesPh', type: 'textarea' }
+        { key: 'notes', label: 'fNotes', ph: 'fNotesPh', type: 'textarea' },
+        { key: 'customFields', label: 'fCustomFields', type: 'custom' }
       ],
       wechatMp: [
         { key: 'title', label: 'fTitle', ph: 'fTitlePhWechatMp', type: 'text', required: true },
@@ -528,6 +531,16 @@ window.__ModuleLoader__.load({
       '.cv-form-sep{grid-column:1 / -1;display:flex;align-items:center;gap:10px;margin:4px 0 0;color:var(--cv-t2);font-size:11px;font-weight:650;letter-spacing:.08em;text-transform:uppercase}',
       '.cv-form-sep:after{content:"";flex:1;height:1px;background:var(--cv-b1)}',
       '.cv-more-btn{grid-column:1 / -1;align-self:start;display:inline-flex;align-items:center;gap:5px;padding:6px 10px;border:1px dashed var(--cv-b2);border-radius:8px;background:transparent;color:var(--cv-t2);font-size:12px;font-family:inherit;cursor:pointer}',
+      '.cv-cf{display:flex;flex-direction:column;gap:8px;width:100%}',
+      '.cv-cf-list{display:flex;flex-direction:column;gap:8px}',
+      '.cv-cf-row{display:flex;align-items:flex-start;gap:8px;padding:8px;border:1px solid var(--cv-b1);border-radius:8px;background:var(--cv-l1)}',
+      '.cv-cf-name{flex:0 0 108px;min-width:0;padding-top:7px;color:var(--cv-t2);font-size:12px;overflow-wrap:anywhere}',
+      '.cv-cf-val{flex:1;min-width:0}',
+      '.cv-cf-x{flex:0 0 auto;padding:4px 8px;border:1px solid var(--cv-b1);border-radius:6px;background:transparent;color:var(--cv-err);font-size:12px;cursor:pointer}',
+      '.cv-cf-empty{color:var(--cv-t2);font-size:12px;font-style:italic}',
+      '.cv-cf-add{display:flex;gap:8px;align-items:center;flex-wrap:wrap}',
+      '.cv-cf-add .cv-input{flex:1;min-width:120px}',
+      '.cv-cf-type{flex:0 0 auto;padding:7px 8px;border:1px solid var(--cv-b1);border-radius:8px;background:var(--cv-bg);color:var(--cv-t1);font-size:12px;font-family:inherit;cursor:pointer}',
       '.cv-more-btn:hover{border-color:var(--cv-brand);color:var(--cv-brand)}',
       '.cv-input{width:100%;max-width:100%;min-width:0;padding:9px 11px;border-radius:9px;border:1px solid var(--cv-b1);background:var(--cv-l1);color:var(--cv-t1);font-size:13px;outline:none;font-family:inherit;box-sizing:border-box}',
       '.cv-input:focus{border-color:var(--cv-brand)}',
@@ -660,6 +673,19 @@ window.__ModuleLoader__.load({
       // used in exported CSV/Markdown; absent stays absent (means personal).
       if (n.ownership === '个人' || n.ownership === '公司') n.ownership = n.ownership === '个人' ? 'personal' : 'company';
       if (n.ownership !== 'personal' && n.ownership !== 'company') delete n.ownership;
+      // Custom fields (only exposed on "other"): a definition list
+      // [{key,name,type}] with each value stored at the top level as e[key].
+      if (Array.isArray(n.customFields)) {
+        n.customFields = n.customFields.map(function (f) {
+          if (!f || typeof f !== 'object') return null;
+          var ck = String(f.key || '').trim();
+          var cn = String(f.name || '').trim();
+          if (!ck || !cn) return null;
+          return { key: ck, name: cn, type: f.type === 'secret' ? 'secret' : 'text' };
+        }).filter(Boolean);
+      } else if (n.customFields != null) {
+        delete n.customFields;
+      }
       return sanitize(n);
     }
     function loadEntries() {
@@ -990,7 +1016,7 @@ window.__ModuleLoader__.load({
     }
     var EXPORT_COLS = ['id', 'title', 'category', 'ownership', 'username', 'password', 'url', 'provider', 'apiKey', 'endpoint', 'expiry', 'content', 'keyName', 'keyValue',
       'appId', 'appSecret', 'token', 'encodingAesKey', 'serverUrl', 'uploadKey', 'domains',
-      'notes', 'links', 'accessPlugins', 'createdAt', 'updatedAt'];
+      'notes', 'customFields', 'links', 'accessPlugins', 'createdAt', 'updatedAt'];
 
     // ---- Human-readable labels ------------------------------------------------
     // CSV/Markdown use Chinese labels for people; every label maps back to its
@@ -1001,7 +1027,7 @@ window.__ModuleLoader__.load({
       expiry: '有效期', content: '内容', keyName: '密钥名称', keyValue: '密钥值',
       appId: 'AppID', appSecret: 'AppSecret', token: '服务器Token', encodingAesKey: 'EncodingAESKey',
       serverUrl: '服务器地址', uploadKey: '代码上传密钥', domains: '服务器域名',
-      notes: '备注', links: '关联凭据', accessPlugins: '可访问插件', createdAt: '创建时间', updatedAt: '更新时间'
+      notes: '备注', customFields: '自定义字段', links: '关联凭据', accessPlugins: '可访问插件', createdAt: '创建时间', updatedAt: '更新时间'
     };
     var LABEL_FIELDS = {};
     Object.keys(FIELD_LABELS).forEach(function (k) { LABEL_FIELDS[FIELD_LABELS[k]] = k; });
@@ -1043,7 +1069,7 @@ window.__ModuleLoader__.load({
       account: ['title', 'ownership', 'username', 'password', 'url', 'links', 'notes', 'accessPlugins'],
       apikey: ['title', 'ownership', 'provider', 'apiKey', 'endpoint', 'expiry', 'notes', 'accessPlugins'],
       secretKey: ['title', 'ownership', 'keyName', 'keyValue', 'notes', 'accessPlugins'],
-      other: ['title', 'ownership', 'content', 'notes', 'accessPlugins'],
+      other: ['title', 'ownership', 'content', 'notes', 'accessPlugins', 'customFields'],
       wechatMp: ['title', 'ownership', 'appId', 'appSecret', 'token', 'encodingAesKey', 'serverUrl', 'notes', 'accessPlugins'],
       wechatMini: ['title', 'ownership', 'appId', 'appSecret', 'uploadKey', 'domains', 'notes', 'accessPlugins']
     };
@@ -1054,7 +1080,12 @@ window.__ModuleLoader__.load({
     // loading from localStorage, importing, and exporting. Technical columns
     // (id / category / timestamps) stay for identity and ordering.
     function sanitize(e) {
-      var keep = fieldsFor(e.category).concat(['id', 'category', 'createdAt', 'updatedAt']);
+      var visible = fieldsFor(e.category).slice();
+      var dynamic = [];
+      if (visible.indexOf('customFields') >= 0 && Array.isArray(e.customFields)) {
+        e.customFields.forEach(function (f) { if (f && f.key) dynamic.push(f.key); });
+      }
+      var keep = visible.concat(dynamic).concat(['id', 'category', 'createdAt', 'updatedAt']);
       var out = {};
       keep.forEach(function (k) { if (e[k] !== undefined) out[k] = e[k]; });
       return out;
@@ -1126,18 +1157,66 @@ window.__ModuleLoader__.load({
       if (!Array.isArray(list) || !list.length) return '';
       return list.map(function (id) { return pluginLabel(id); }).join('、');
     }
+    // Custom fields (exposed on "other"): definitions [{key,name,type}] with the
+    // value stored at the top level as e[key]. Key is derived from the name so a
+    // plain-text CSV export can rebuild the exact same key on import.
+    function customKey(name) { return 'cf_' + String(name == null ? '' : name).trim(); }
+    function encodeCustomText(v) {
+      return String(v == null ? '' : v)
+        .replace(/\\/g, '\\\\').replace(/\r/g, '\\r').replace(/\n/g, '\\n');
+    }
+    function decodeCustomText(s) {
+      var out = '', i = 0;
+      while (i < s.length) {
+        var c = s.charAt(i);
+        if (c === '\\' && i + 1 < s.length) {
+          var n = s.charAt(i + 1);
+          if (n === 'n') { out += '\n'; i += 2; continue; }
+          if (n === 'r') { out += '\r'; i += 2; continue; }
+          if (n === '\\') { out += '\\'; i += 2; continue; }
+        }
+        out += c; i++;
+      }
+      return out;
+    }
+    function formatCustom(defs, entry) {
+      if (!Array.isArray(defs) || !defs.length) return '';
+      return defs.map(function (f) {
+        var v = entry && entry[f.key] != null ? entry[f.key] : '';
+        var nm = f.type === 'secret' ? (f.name + '（密钥）') : f.name;
+        return nm + ': ' + encodeCustomText(v);
+      }).join('\n');
+    }
+    // -> [{key,name,type,value}] parsed back from "名称: 值" lines.
+    function parseCustom(text) {
+      var out = [];
+      String(text || '').split(/\r?\n/).forEach(function (line) {
+        if (!line.trim()) return;
+        var sep = line.indexOf(': '), nm, val;
+        if (sep >= 0) { nm = line.slice(0, sep).trim(); val = line.slice(sep + 2); }
+        else { var ci = line.indexOf(':'); if (ci < 0) return; nm = line.slice(0, ci).trim(); val = line.slice(ci + 1).trim(); }
+        if (!nm) return;
+        var type = 'text';
+        if (/（密钥）$/.test(nm)) { type = 'secret'; nm = nm.replace(/（密钥）$/, ''); }
+        var key = customKey(nm), base = key, dup = 1;
+        while (out.some(function (x) { return x.key === key; })) key = base + '_' + (++dup);
+        out.push({ key: key, name: nm, type: type, value: decodeCustomText(val) });
+      });
+      return out;
+    }
     // CSV shows the fields people actually read first; technical columns
     // (ID / timestamps) go last. Import maps by header label, so order is safe.
     var CSV_COLS = ['title', 'category', 'ownership', 'username', 'password', 'url', 'provider',
       'apiKey', 'endpoint', 'expiry', 'content', 'keyName', 'keyValue',
       'appId', 'appSecret', 'token', 'encodingAesKey', 'serverUrl', 'uploadKey', 'domains',
-      'notes', 'links', 'accessPlugins', 'id', 'createdAt', 'updatedAt'];
+      'notes', 'customFields', 'links', 'accessPlugins', 'id', 'createdAt', 'updatedAt'];
     function buildCsv(arr) {
       var lines = [CSV_COLS.map(function (c) { return csvEscape(FIELD_LABELS[c] || c); }).join(',')];
       arr.forEach(function (e) {
         var n = normalize(e);
         var visible = fieldsFor(n.category);
         lines.push(CSV_COLS.map(function (c) {
+          if (c === 'customFields') return csvEscape(formatCustom(n.customFields, n));
           // Technical columns stay for lossless import; business columns that
           // do not belong to this type are left blank.
           if (visible.indexOf(c) < 0 && c !== 'id' && c !== 'category' && c !== 'createdAt' && c !== 'updatedAt') return '';
@@ -1186,6 +1265,11 @@ window.__ModuleLoader__.load({
         var e = {};
         header.forEach(function (h, i2) { if (h) e[h] = cells[i2] != null ? cells[i2] : ''; });
         if (e.category) e.category = LABEL_CATEGORIES[e.category] || e.category;
+        if (e.customFields != null && e.customFields !== '') {
+          var parsedCf = parseCustom(e.customFields);
+          e.customFields = parsedCf.map(function (x) { return { key: x.key, name: x.name, type: x.type }; });
+          parsedCf.forEach(function (x) { e[x.key] = x.value; });
+        } else { delete e.customFields; }
         ['createdAt', 'updatedAt'].forEach(function (k) {
           var v = e[k];
           if (v != null && v !== '') {
@@ -1262,6 +1346,15 @@ window.__ModuleLoader__.load({
           if (c === 'links') v = formatLinks(n.links, arr);
           if (c === 'accessPlugins') v = formatAccess(n.accessPlugins);
           if (c === 'ownership') v = ownershipLabel(v);
+          if (c === 'customFields') {
+            (Array.isArray(n.customFields) ? n.customFields : []).forEach(function (f) {
+              var cv = n[f.key];
+              if (cv == null || cv === '') return;
+              var cfLabel = f.name + (f.type === 'secret' ? '（密钥）' : '');
+              lines.push('| ' + mdCell(cfLabel) + ' | ' + mdCell(cv) + ' |');
+            });
+            return;
+          }
           if (v == null || v === '') return;
           lines.push('| ' + (FIELD_LABELS[c] || c) + ' | ' + mdCell(v) + ' |');
         });
@@ -1326,10 +1419,27 @@ window.__ModuleLoader__.load({
       });
       return cards.map(function (c, i) {
         var e = { id: 'import-' + Date.now() + '-' + i, title: c.title };
+        var cfDefs = [], cfVals = {};
         Object.keys(c.fields).forEach(function (k) {
+          // LABEL_FIELDS maps field-key -> Chinese label; the parsed 'k' is that
+          // label (or a raw key), so a known field is one whose VALUE equals k.
+          var known = Object.keys(LABEL_FIELDS).some(function (f) { return LABEL_FIELDS[f] === k || f === k; });
+          if (!known && k !== 'title' && k !== 'category' && k !== 'ownership') {
+            var nm = k, tp = 'text';
+            if (/（密钥）$/.test(nm)) { tp = 'secret'; nm = nm.replace(/（密钥）$/, ''); }
+            var ck = customKey(nm), base = ck, dup = 1;
+            while (cfDefs.some(function (f) { return f.key === ck; })) ck = base + '_' + (++dup);
+            cfDefs.push({ key: ck, name: nm, type: tp });
+            cfVals[ck] = c.fields[k];
+            return;
+          }
           e[k] = k === 'category' ? (LABEL_CATEGORIES[c.fields[k]] || c.fields[k])
             : k === 'ownership' ? (OWNERSHIP_LABELS[c.fields[k]] || c.fields[k]) : c.fields[k];
         });
+        if (cfDefs.length) {
+          e.customFields = cfDefs;
+          Object.keys(cfVals).forEach(function (k) { e[k] = cfVals[k]; });
+        }
         return normalize(e);
       });
     }
@@ -1594,6 +1704,9 @@ window.__ModuleLoader__.load({
         if (f.key === 'title' || isSecretField(f)) return;
         if (e[f.key]) parts.push(e[f.key]);
       });
+      if (Array.isArray(e.customFields)) e.customFields.forEach(function (f) {
+        if (f.type !== 'secret' && e[f.key]) parts.push(e[f.key]);
+      });
       return parts.join(' ').toLowerCase();
     }
     function emptyDraft(cat) {
@@ -1602,7 +1715,7 @@ window.__ModuleLoader__.load({
         username: '', password: '', url: '',
         provider: '', apiKey: '', endpoint: '', expiry: '',
         content: '', keyName: '', keyValue: '',
-        ownership: 'personal', links: [], accessPlugins: [],
+        ownership: 'personal', links: [], accessPlugins: [], customFields: [],
         appId: '', appSecret: '', token: '', encodingAesKey: '', serverUrl: '', uploadKey: '', domains: '',
         notes: ''
       };
@@ -1702,6 +1815,14 @@ window.__ModuleLoader__.load({
               revealed: !!props.revealed, onToggle: props.onToggle, onCopy: props.onCopy, onVisit: props.onVisit
             });
           }),
+          Array.isArray(e.customFields) ? e.customFields.map(function (cf) {
+            if (!cf || !cf.key || e[cf.key] == null || e[cf.key] === '') return null;
+            return h(Field, {
+              key: cf.key, t: t, label: cf.name, value: e[cf.key],
+              secret: cf.type === 'secret',
+              revealed: !!props.revealed, onToggle: props.onToggle, onCopy: props.onCopy, onVisit: props.onVisit
+            });
+          }) : null,
           linkChips.length ? h('div', { className: 'cv-links' },
             h('div', { className: 'cv-field-label' }, t('fLinks')), linkChips) : null,
           accessChips.length ? h('div', { className: 'cv-links' },
@@ -1730,6 +1851,8 @@ window.__ModuleLoader__.load({
       var lkTypeState = useState('all'), linkType = lkTypeState[0], setLinkType = lkTypeState[1];
       var acOpenState = useState(false), accessOpen = acOpenState[0], setAccessOpen = acOpenState[1];
       var acInputState = useState(''), acInput = acInputState[0], setAcInput = acInputState[1];
+      var cfNameState = useState(''), cfName = cfNameState[0], setCfName = cfNameState[1];
+      var cfTypeState = useState('text'), cfType = cfTypeState[0], setCfType = cfTypeState[1];
       var acRef = useRef(null);
       var lkRef = useRef(null);
       useEffect(function () {
@@ -1754,7 +1877,7 @@ window.__ModuleLoader__.load({
         }, extra || {});
       }
       // Multiline fields and long values get a full row; everything else pairs up.
-      var WIDE_KEYS = { content: 1, notes: 1, endpoint: 1, serverUrl: 1, uploadKey: 1, domains: 1, encodingAesKey: 1, ownership: 1, links: 1, accessPlugins: 1 };
+      var WIDE_KEYS = { content: 1, notes: 1, endpoint: 1, serverUrl: 1, uploadKey: 1, domains: 1, encodingAesKey: 1, ownership: 1, links: 1, accessPlugins: 1, customFields: 1 };
       function isWide(f) { return f.type === 'textarea' || f.type === 'secretarea' || !!WIDE_KEYS[f.key]; }
       function renderField(f) {
         var control;
@@ -1909,6 +2032,57 @@ window.__ModuleLoader__.load({
                 if (kept !== d.links) onChange('links', kept);
               }
             }, t('ownershipCompany'))
+          );
+        } else if (f.type === 'custom') {
+          var defs = Array.isArray(d.customFields) ? d.customFields : [];
+          function addCustom() {
+            var nm = String(cfName || '').trim();
+            if (!nm) return;
+            var next = defs.slice();
+            var base = customKey(nm), key = base, dup = 1;
+            while (next.some(function (x) { return x.key === key; })) key = base + '_' + (++dup);
+            next.push({ key: key, name: nm, type: cfType });
+            onChange('customFields', next);
+            onChange(key, '');
+            setCfName('');
+          }
+          function removeCustom(cf) {
+            onChange('customFields', defs.filter(function (x) { return x.key !== cf.key; }));
+          }
+          control = h('div', { className: 'cv-cf' },
+            h('div', { className: 'cv-cf-hint' }, t('fCustomFieldsHint')),
+            defs.length ? h('div', { className: 'cv-cf-list' }, defs.map(function (cf) {
+              return h('div', { key: cf.key, className: 'cv-cf-row' },
+                h('span', { className: 'cv-cf-name' }, cf.name + (cf.type === 'secret' ? ' 🔒' : '')),
+                h('div', { className: 'cv-cf-val' }, cf.type === 'secret'
+                  ? h(SecretInput, { t: t, value: d[cf.key] || '', placeholder: t('fCustomNamePh'),
+                      onChange: function (ev) { onChange(cf.key, ev.target.value); } })
+                  : h('input', {
+                      type: 'text', className: 'cv-input', value: d[cf.key] || '',
+                      placeholder: t('fCustomNamePh'),
+                      onChange: function (ev) { onChange(cf.key, ev.target.value); }
+                    })),
+                h('button', { type: 'button', className: 'cv-cf-x', title: t('fCustomRemove'),
+                  onClick: function () { removeCustom(cf); } }, '×')
+              );
+            })) : h('div', { className: 'cv-cf-empty' }, t('fCustomNone')),
+            h('div', { className: 'cv-cf-add' },
+              h('input', {
+                type: 'text', className: 'cv-input', value: cfName,
+                placeholder: t('fCustomNamePh'),
+                onChange: function (ev) { setCfName(ev.target.value); },
+                onKeyDown: function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); addCustom(); } }
+              }),
+              h('select', {
+                className: 'cv-cf-type', value: cfType,
+                onChange: function (ev) { setCfType(ev.target.value); }
+              },
+                h('option', { value: 'text' }, t('fCustomTypeText')),
+                h('option', { value: 'secret' }, t('fCustomTypeSecret'))
+              ),
+              h('button', { type: 'button', className: 'cv-btn', disabled: !cfName.trim(),
+                onClick: addCustom }, '+ ' + t('fCustomAdd'))
+            )
           );
         } else if (f.type === 'text' || f.type === 'date') {
           control = h('input', baseInput(f, { type: f.type === 'date' ? 'date' : 'text' }));

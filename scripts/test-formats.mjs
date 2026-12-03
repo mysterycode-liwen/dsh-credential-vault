@@ -15,7 +15,8 @@ const factory = new Function('window', `
            buildMarkdown, parseMarkdown, parseImport, EXPORT_COLS, FIELD_LABELS,
            encryptBackup, decryptBackup, detectEncrypted, ENC_FORMAT,
            linkCandidates, LINK_CATEGORIES, pruneLinksForOwnership,
-           installedPluginIds, registeredPlugins, pluginShortId, samePlugin, pluginLabel, formatAccess };
+           installedPluginIds, registeredPlugins, pluginShortId, samePlugin, pluginLabel, formatAccess,
+            customKey, encodeCustomText, decodeCustomText, formatCustom, parseCustom };
 `);
 const api = factory({
   localStorage: { getItem() { return null; }, setItem() {} },
@@ -317,6 +318,50 @@ console.log('\n== Link candidates scoped by ownership ==');
   assert(api.pruneLinksForOwnership(links, 'personal', all).join(',') === 'p1,missing-id', 'switch to personal drops company links, keeps unresolved');
   assert(api.pruneLinksForOwnership([], 'company', all).length === 0, 'empty links unchanged');
 }
+console.log('\n' + (failures === 0 ? 'ALL PASS' : failures + ' FAILURES'));
 
+console.log('\n== custom fields on "other" (文本 + 密钥) ==');
+const cfDefs = [
+  { key: api.customKey('账号'), name: '账号', type: 'text' },
+  { key: api.customKey('访问口令'), name: '访问口令', type: 'secret' },
+];
+const cfEntry = api.normalize({
+  id: 'id-cf', title: '私有记录', category: 'other',
+  content: '主体内容', notes: '普通备注',
+  customFields: cfDefs,
+  [api.customKey('账号')]: 'hello, world\nsecond line',
+  [api.customKey('访问口令')]: 'p\\ss|word',
+  createdAt: 1700000014000, updatedAt: 1700000015000,
+});
+assert(Array.isArray(cfEntry.customFields) && cfEntry.customFields.length === 2, 'normalize keeps customFields definitions');
+assert(cfEntry[api.customKey('账号')] === 'hello, world\nsecond line', 'normalize keeps text custom value');
+assert(cfEntry[api.customKey('访问口令')] === 'p\\ss|word', 'normalize keeps secret custom value');
+// Encode/decode round-trip (must produce real control chars, not literal \n).
+const cfRaw = 'line1\nline2\rback\\slash';
+assert(api.decodeCustomText(api.encodeCustomText(cfRaw)) === cfRaw, 'custom text encode/decode round-trip');
+// CSV: one 自定义字段 column with 名称: 值 lines; lossless back.
+const cfCsv = api.buildCsv([cfEntry]);
+assert(cfCsv.indexOf('自定义字段') !== -1, 'CSV has one 自定义字段 column');
+assert(cfCsv.indexOf('访问口令（密钥）') !== -1, 'CSV marks secret custom field with （密钥）');
+eqEntries(api.parseCsv(cfCsv), [cfEntry], 'csv round-trip with custom fields');
+assert(api.parseImport(cfCsv).fmt === 'csv', 'csv with custom fields auto-detect');
+// Markdown: readable rows plus lossless comment.
+const cfMd = api.buildMarkdown([cfEntry]);
+assert(cfMd.indexOf('| 账号 | hello, world<br>second line |') !== -1, 'markdown card shows text custom field');
+const cfSecretLabel = '| 访问口令（密钥） |';
+const cfEscapedTail = String.raw`\|word |`;
+assert(cfMd.indexOf(cfSecretLabel) !== -1 && cfMd.indexOf(cfEscapedTail) !== -1, 'markdown card shows secret custom field');
+eqEntries(api.parseMarkdown(cfMd), [cfEntry], 'markdown round-trip with custom fields');
+// Hand-edited card (comment removed) must still recover custom fields.
+const cfStripped = cfMd.split('\n').filter((l) => l.indexOf('<!-- cv:') === -1).join('\n');
+const cfHand = api.parseMarkdown(cfStripped);
+assert(cfHand[0].customFields && cfHand[0].customFields.length === 2, 'hand-edited card recovers customFields definitions');
+assert(cfHand[0][api.customKey('账号')] === 'hello, world\nsecond line', 'hand-edited card recovers custom text value');
+// JSON backup.
+eqEntries(api.parseBackup(JSON.stringify(api.buildBackup([cfEntry]))), [cfEntry], 'json round-trip with custom fields');
+// Custom fields must not leak onto other categories.
+const cfAcct = api.normalize({ id: 'id-cfacct', title: '普通账号', category: 'account',
+  username: 'u', password: 'p', customFields: cfDefs, [api.customKey('账号')]: 'leak' });
+assert(cfAcct.customFields === undefined, 'customFields stripped from non-other category');
 console.log('\n' + (failures === 0 ? 'ALL PASS' : failures + ' FAILURES'));
 process.exit(failures === 0 ? 0 : 1);
