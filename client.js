@@ -15,7 +15,7 @@ window.__ModuleLoader__.load({
     // whatever port the Web GUI is on.
     var API = 'dsh-credential-vault/';
     /** Plugin version shown in Settings; keep in sync with package.json on release. */
-    var VERSION = '1.8.7';
+    var VERSION = '1.8.8';
 
     // Compare two semver-ish strings: -1 (left older), 0 (equal), 1 (left newer).
     // Used to decide "update available" against THIS client's version, so the
@@ -1807,7 +1807,7 @@ window.__ModuleLoader__.load({
         ),
         h('div', { className: 'cv-card-body' },
           schemaOf(cat).slice(1).map(function (f) {
-            if (f.key === 'links' || f.key === 'accessPlugins' || f.key === 'ownership') return null;
+            if (f.key === 'links' || f.key === 'accessPlugins' || f.key === 'ownership' || f.key === 'customFields') return null;
             if (!e[f.key]) return null;
             return h(Field, {
               key: f.key, t: t, label: f.label, value: e[f.key],

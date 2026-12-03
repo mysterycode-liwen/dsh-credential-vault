@@ -363,5 +363,110 @@ eqEntries(api.parseBackup(JSON.stringify(api.buildBackup([cfEntry]))), [cfEntry]
 const cfAcct = api.normalize({ id: 'id-cfacct', title: '普通账号', category: 'account',
   username: 'u', password: 'p', customFields: cfDefs, [api.customKey('账号')]: 'leak' });
 assert(cfAcct.customFields === undefined, 'customFields stripped from non-other category');
+
+console.log('\n== Card renders "other" custom fields without crashing ==');
+{
+  const fsrc = fs.readFileSync('client.js', 'utf8');
+  const s0 = fsrc.indexOf('    function Field(props) {');
+  const e0 = fsrc.indexOf('    function EditorModal(props) {', s0);
+  if (s0 < 0 || e0 < 0) throw new Error('Field/Card markers not found');
+  class VNode { constructor(tag, props, children) { this.tag = tag; this.props = props; this.children = children; } }
+  function validate(c) {
+    if (Array.isArray(c)) { c.forEach(validate); return; }
+    if (c && typeof c === 'object' && Object.getPrototypeOf(c) === Object.prototype) {
+      throw new Error('Objects are not valid as a React child');
+    }
+  }
+  const fieldCalls = [];
+  function h(tag, props, ...children) {
+    children.forEach(validate);
+    if (typeof tag === 'function') {
+      if (tag.name === 'Field') fieldCalls.push(props || {});
+      return tag(props || {}, ...children);
+    }
+    return new VNode(tag, props, children);
+  }
+  const OTHER_SCHEMA = [
+    { key: 'title', label: 'fTitle', type: 'text' },
+    { key: 'ownership', label: 'fOwnership', type: 'ownership' },
+    { key: 'content', label: 'fContent', type: 'secretarea' },
+    { key: 'accessPlugins', label: 'fAccessPlugins', type: 'access' },
+    { key: 'notes', label: 'fNotes', type: 'textarea' },
+    { key: 'customFields', label: 'fCustomFields', type: 'custom' },
+  ];
+  const render = new Function('h', 'CATEGORIES', 'schemaOf', 'MASK', 'looksLikeUrl', 'pluginLabel', 'isSecretField', 'isMultilineField',
+    fsrc.slice(s0, e0) + '\nreturn { Field, Card };'
+  )(h,
+    [{ k: 'account', label: 'catAccount' }, { k: 'other', label: 'catOther' }],
+    (cat) => OTHER_SCHEMA,
+    '••••••••', () => false, (id) => id,
+    (f) => f.type === 'secret' || f.type === 'secretarea',
+    (f) => f.type === 'textarea' || f.type === 'secretarea'
+  );
+  let err = null;
+  try {
+    render.Card({
+      entry: { id: 'x', title: '测试', category: 'other',
+        customFields: [{ key: 'cf_test', name: '测试字段', type: 'text' }], cf_test: '值' },
+      t: (k) => k, entries: [], revealed: false,
+      onToggle() {}, onCopy() {}, onVisit() {}, onGo() {}, onEdit() {}, onDelete() {}
+    });
+  } catch (e) { err = e; }
+  assert(!err, 'Card renders an "other" entry with custom fields (no crash)' + (err ? ' -> ' + err.message : ''));
+  assert(fieldCalls.some((x) => x.value === '值'), 'custom field value is rendered by the dedicated block');
+  assert(fieldCalls.every((x) => !Array.isArray(x.value)), 'no definition array is ever passed as a field value');
+}
+
+
+console.log('\n== EditorModal renders "other" custom field controls ==');
+{
+  const fsrc = fs.readFileSync('client.js', 'utf8');
+  const s0 = fsrc.indexOf('    function EditorModal(props) {');
+  const e0 = fsrc.indexOf('    function ResetModal(props) {', s0);
+  if (s0 < 0 || e0 < 0) throw new Error('EditorModal/ResetModal markers not found');
+  class VNode { constructor(tag, props, children) { this.tag = tag; this.props = props; this.children = children; } }
+  function validate(c) {
+    if (Array.isArray(c)) { c.forEach(validate); return; }
+    if (c && typeof c === 'object' && Object.getPrototypeOf(c) === Object.prototype &&
+        !(c instanceof VNode)) throw new Error('Objects are not valid as a React child');
+  }
+  function h(tag, props, ...children) {
+    children.forEach(validate);
+    if (typeof tag === 'function') { try { return tag(props || {}, ...children); } catch (e) { throw e; } }
+    return new VNode(tag, props, children);
+  }
+  const st = () => ['', () => {}];
+  const refs = () => ({ current: null });
+  const OTHER_SCHEMA = [
+    { key: 'title', label: 'fTitle', type: 'text', required: true },
+    { key: 'ownership', label: 'fOwnership', type: 'ownership' },
+    { key: 'content', label: 'fContent', type: 'secretarea' },
+    { key: 'accessPlugins', label: 'fAccessPlugins', type: 'access' },
+    { key: 'notes', label: 'fNotes', type: 'textarea' },
+    { key: 'customFields', label: 'fCustomFields', type: 'custom' },
+  ];
+  const d = { id: '', title: '测试', category: 'other', content: '', notes: '',
+    ownership: 'personal', links: [], accessPlugins: [],
+    customFields: [{ key: 'cf_text', name: '文本字段', type: 'text' }, { key: 'cf_sec', name: '密钥字段', type: 'secret' }],
+    cf_text: 'abc', cf_sec: 'xyz' };
+  const render = new Function('h', 'useState', 'useRef', 'useEffect', 'document', 'CATEGORIES',
+    'schemaOf', 'isSecretField', 'isMultilineField', 'customKey', 'linkCandidates',
+    'pruneLinksForOwnership', 'registeredPlugins', 'samePlugin', 'SecretInput',
+    fsrc.slice(s0, e0) + '\nreturn EditorModal;'
+  )(h, (init) => [init === true ? true : (init || ''), () => {}], refs, () => {},
+    { addEventListener() {}, removeEventListener() {} },
+    [{ k: 'account', label: 'catAccount', hint: 'h' }, { k: 'other', label: 'catOther', hint: 'h' }],
+    () => OTHER_SCHEMA, (f) => f.type === 'secret' || f.type === 'secretarea',
+    (f) => f.type === 'textarea', (n) => 'cf_' + String(n).trim(), () => [], () => [], () => [], () => false,
+    function SecretInput(props) { return h('div', null, h('input', { value: props.value })); }
+  );
+  let err = null;
+  try {
+    render({ draft: d, t: (k) => k, onChange: () => {}, onSave: () => {}, onCancel: () => {},
+      entries: [], titleKey: 'editTitle' });
+  } catch (e) { err = e; }
+  assert(!err, 'EditorModal renders "other" draft with custom fields (no crash)' + (err ? ' -> ' + err.message : ''));
+}
+
 console.log('\n' + (failures === 0 ? 'ALL PASS' : failures + ' FAILURES'));
 process.exit(failures === 0 ? 0 : 1);
