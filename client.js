@@ -15,7 +15,7 @@ window.__ModuleLoader__.load({
     // whatever port the Web GUI is on.
     var API = 'dsh-credential-vault/';
     /** Plugin version shown in Settings; keep in sync with package.json on release. */
-    var VERSION = '1.8.8';
+    var VERSION = '1.8.9';
 
     // Compare two semver-ish strings: -1 (left older), 0 (equal), 1 (left newer).
     // Used to decide "update available" against THIS client's version, so the
@@ -553,18 +553,26 @@ window.__ModuleLoader__.load({
       '.cv-modal-foot{display:flex;justify-content:flex-end;gap:10px;padding:16px 22px 20px}',
       '.cv-toast{position:fixed;top:18px;left:50%;transform:translateX(-50%);background:var(--cv-t1);color:var(--cv-bg);padding:12px 22px;border-radius:12px;font-size:14px;font-weight:600;z-index:10000;box-shadow:0 12px 32px rgba(0,0,0,.3);animation:cv-toast-in .18s ease-out}',
       '@keyframes cv-toast-in{from{opacity:0;transform:translateX(-50%) translateY(-10px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}',
-      '.cv-lock{min-height:100%;display:flex;align-items:center;justify-content:center;padding:60px 20px}',
-      '.cv-lock-card{width:100%;max-width:400px;background:var(--cv-l1);border:1px solid var(--cv-b1);border-radius:18px;padding:32px 30px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.12)}',
-      '.cv-lock-icon{display:inline-flex;color:var(--cv-brand);margin-bottom:14px}',
-      '.cv-lock-card h2{margin:0 0 6px;font-size:19px;font-weight:650}',
-      '.cv-lock-card p{margin:0 0 22px;color:var(--cv-t2);font-size:13px;line-height:1.5}',
-      '.cv-lock-form{display:flex;flex-direction:column;gap:12px;text-align:left}',
-      '.cv-lock-form .cv-input{text-align:left}',
-      '.cv-lock-actions{display:flex;flex-direction:column;gap:10px;margin-top:6px}',
-      '.cv-lock-actions .cv-btn-primary{width:100%}',
+      '.cv-lock{min-height:100%;display:flex;align-items:center;justify-content:center;padding:48px 20px;position:relative;overflow:hidden}',
+      '.cv-lock:before{content:"";position:absolute;top:-140px;left:50%;transform:translateX(-50%);width:520px;height:320px;background:radial-gradient(ellipse at center,var(--cv-brand),transparent 68%);opacity:.13;pointer-events:none}',
+      '.cv-lock-card{position:relative;width:100%;max-width:392px;background:var(--cv-l1);border:1px solid var(--cv-b1);border-radius:20px;padding:36px 32px 28px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.16),0 2px 8px rgba(0,0,0,.05);animation:cv-lock-in .32s cubic-bezier(.2,.8,.2,1)}',
+      '.cv-lock-card:before{content:"";position:absolute;left:0;right:0;top:0;height:3px;border-radius:20px 20px 0 0;background:linear-gradient(90deg,transparent,var(--cv-brand),transparent)}',
+      '@keyframes cv-lock-in{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}',
+      '.cv-lock-icon{display:inline-flex;align-items:center;justify-content:center;width:60px;height:60px;margin-bottom:16px;border-radius:18px;color:var(--cv-brand);background:linear-gradient(145deg,var(--cv-l2),var(--cv-l1));border:1px solid var(--cv-b1);box-shadow:0 6px 18px rgba(37,99,235,.14),inset 0 1px 0 rgba(255,255,255,.5)}',
+      '.cv-lock-card h2{margin:0 0 6px;font-size:20px;font-weight:650;letter-spacing:.2px}',
+      '.cv-lock-card p{margin:0 0 24px;color:var(--cv-t2);font-size:13px;line-height:1.5}',
+      '.cv-lock-form{display:flex;flex-direction:column;gap:14px;text-align:left}',
+      '.cv-lock-form .cv-input{text-align:left;padding:11px 13px;border-radius:10px;transition:border-color .15s,box-shadow .15s}',
+      '.cv-lock-form .cv-input:focus{border-color:var(--cv-brand);box-shadow:0 0 0 3px rgba(37,99,235,.14)}',
+      '.cv-lock-actions{display:flex;flex-direction:column;gap:12px;margin-top:8px}',
+      '.cv-lock-actions .cv-btn-primary{width:100%;padding:11px;border-radius:10px;font-weight:600;background:linear-gradient(135deg,var(--cv-brand),color-mix(in srgb,var(--cv-brand) 78%,#111));border:none;box-shadow:0 6px 16px rgba(37,99,235,.28);transition:filter .15s,transform .1s}',
+      '.cv-lock-actions .cv-btn-primary:hover{filter:brightness(1.06)}',
+      '.cv-lock-actions .cv-btn-primary:active{transform:translateY(1px)}',
+      '.cv-lock-actions .cv-btn-primary:disabled{opacity:.6;box-shadow:none;cursor:not-allowed}',
       '.cv-link{background:none;border:none;padding:0;color:var(--cv-brand);font-size:12.5px;cursor:pointer;text-decoration:underline;font-family:inherit}',
       '.cv-link:hover{opacity:.8}',
-      '.cv-lock-foot{margin-top:16px;color:var(--cv-t2);font-size:11px;line-height:1.5}',
+      '.cv-lock-foot{margin-top:20px;padding-top:14px;border-top:1px solid var(--cv-b1);color:var(--cv-t2);font-size:11px;line-height:1.5}',
+      '.cv-lock .cv-field-error{padding:8px 10px;border-radius:8px;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3)}',
       '.cv-settings{max-width:90%;margin:0 auto;padding:28px 26px 60px;position:relative}',
       '.cv-settings-head{margin-bottom:8px}',
       '.cv-settings-head h2{margin:0;font-size:18px;font-weight:650}',
@@ -2406,11 +2414,16 @@ window.__ModuleLoader__.load({
       var pwState = useState(''), pw = pwState[0], setPw = pwState[1];
       var errState = useState(''), err = errState[0], setErr = errState[1];
       var resetState = useState(false), resetting = resetState[0], setResetting = resetState[1];
+      var busyState = useState(false), busy = busyState[0], setBusy = busyState[1];
       function submit() {
+        if (busy || !pw) return;
+        setBusy(true);
+        setErr('');
         verifyPassword(getSecurity(), pw).then(function (ok) {
+          setBusy(false);
           if (ok) { markUnlocked(); props.onUnlocked(); }
           else { setErr(t('unlockFail')); setPw(''); }
-        });
+        }).catch(function () { setBusy(false); setErr(t('unlockFail')); });
       }
       return h('div', { className: 'cv-root' },
         h('style', null, CSS),
@@ -2425,7 +2438,7 @@ window.__ModuleLoader__.load({
                 onKeyDown: function (e) { if (e.key === 'Enter') submit(); } }),
               err ? h('div', { className: 'cv-field-error', role: 'alert' }, err) : null,
               h('div', { className: 'cv-lock-actions' },
-                h('button', { className: 'cv-btn cv-btn-primary', onClick: submit }, t('unlock')),
+                h('button', { className: 'cv-btn cv-btn-primary', disabled: busy, onClick: submit }, busy ? '…' : t('unlock')),
                 hasSetup() ? h('button', { className: 'cv-link', onClick: function () { setResetting(true); } }, t('forgot')) : null
               )
             ),
