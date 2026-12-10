@@ -19,6 +19,10 @@
  * @module dsh-credential-vault
  */
 
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
 /** Cordis plugin name. */
 export const name = 'dsh-credential-vault'
 
@@ -46,7 +50,7 @@ const MAX_LIMIT = 200
 const SUMMARY_FIELDS = ['id', 'title', 'category', 'username', 'provider', 'expiry', 'updatedAt']
 
 /** Current plugin version. Keep in sync with package.json when releasing. */
-const CURRENT_VERSION = '1.8.11'
+const CURRENT_VERSION = '1.8.12'
 
 /** Where update checks read the latest published version from (GitHub Releases latest). */
 const RELEASES_API = 'https://api.github.com/repos/mysterycode-liwen/dsh-credential-vault/releases/latest'
@@ -58,7 +62,7 @@ let updateCache = { at: 0, result: null }
 /** Last metadata-only snapshot received from the browser (never contains secrets). */
 let snapshot = { entries: [], updatedAt: 0 }
 
-/** Live enumerator of loaded plugins, wired in apply() from the Loader. */
+/** Enumerator of bridge-capable plugins, wired in apply() from the filesystem. */
 let listHostPlugins = () => []
 
 /**
@@ -248,13 +252,15 @@ async function handle(req, res) {
       return fail(res, 404, 'NOT_FOUND')
     }
 
-    // Loaded plugins, read live from the Cordis Loader. This lets the browser
-    // offer every authorizable plugin without any plugin having to be opened
-    // first and without a hardcoded list that needs a vault release per plugin.
+    // Bridge-capable plugins, discovered from installed client.js files. These
+    // are exactly the plugins that declare a vault identity via
+    // createVaultV1Client({ callerId, label }); no plugin must be opened first,
+    // and no hardcoded list needs a vault release for each new plugin.
     if (pathname === '/plugins' && method === 'GET') {
       let plugins = []
       try {
-        const rows = listHostPlugins()
+        const refresh = /(?:^|[?&])refresh=1(?:&|$)/.test(req.url || '')
+        const rows = listHostPlugins(refresh)
         if (Array.isArray(rows)) plugins = rows
       } catch { /* fall back to an empty list */ }
       return sendJson(res, 200, { ok: true, plugins })
@@ -312,34 +318,110 @@ function matches(entry, query, category) {
   return haystack.includes(q)
 }
 
+// ---- Bridge-capable plugin discovery -------------------------------------
+// The authorizable targets are exactly those plugins that declare a vault
+// bridge identity by calling createVaultV1Client({ callerId, label }) in their
+// own client.js. We find them by scanning the installed plugins on disk, so
+// the list is derived from reality (no hardcoded list, no vault release needed
+// for a new plugin) and needs no plugin to be opened first.
+const SELF_PACKAGE = '@mysterycode-liwen/dsh-credential-vault'
+const BRIDGE_DECL_RE = /createVaultV1Client\s*\(\s*\{([\s\S]*?)\}\s*\)/g
+const CALLER_ID_RE = /callerId\s*:\s*['"]([^'"]+)['"]/
+const LABEL_RE = /label\s*:\s*['"]([^'"]+)['"]/
+
+function stripJsComments(src) {
+  return src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
+}
+
+// The declaration lives in a plugin's client.js. Ignore the ones embedded in
+// doc comments / template strings by reading only real call sites after
+// comments are stripped; a plugin may embed the bridge helper source itself
+// (which contains an example) — those have no literal callerId and are skipped.
+function bridgeIdentitiesInClient(file) {
+  let src
+  try { src = fs.readFileSync(file, 'utf8') } catch { return [] }
+  const clean = stripJsComments(src)
+  const out = []
+  let m
+  BRIDGE_DECL_RE.lastIndex = 0
+  while ((m = BRIDGE_DECL_RE.exec(clean))) {
+    const cid = m[1].match(CALLER_ID_RE)
+    if (!cid) continue
+    const label = m[1].match(LABEL_RE)
+    out.push({ id: cid[1], label: label ? label[1] : '' })
+  }
+  return out
+}
+
+// From this plugin's own index.js location, walk up to the nearest
+// node_modules and enumerate installed packages. Works for pnpm (symlinked
+// or hardlinked package dirs) and plain npm layouts without any config.
+function discoverBridgePlugins() {
+  const selfDir = path.dirname(fileURLToPath(import.meta.url))
+  let root = selfDir
+  let nodeModules = ''
+  for (let i = 0; i < 8 && root; i++) {
+    const candidate = path.join(root, 'node_modules')
+    try {
+      if (fs.statSync(candidate).isDirectory()) { nodeModules = candidate; break }
+    } catch { /* keep walking up */ }
+    const parent = path.dirname(root)
+    if (parent === root) break
+    root = parent
+  }
+  if (!nodeModules) return []
+
+  const out = []
+  const seen = new Set()
+  let topEntries = []
+  try { topEntries = fs.readdirSync(nodeModules, { withFileTypes: true }) } catch { return [] }
+
+  const packageDirs = []
+  for (const ent of topEntries) {
+    if (ent.name.startsWith('.')) continue
+    const full = path.join(nodeModules, ent.name)
+    if (ent.name.startsWith('@')) {
+      let scoped = []
+      try { scoped = fs.readdirSync(full, { withFileTypes: true }) } catch { continue }
+      for (const s of scoped) packageDirs.push(path.join(full, s.name))
+    } else if (ent.isDirectory() || ent.isSymbolicLink()) {
+      packageDirs.push(full)
+    }
+  }
+
+  for (const dir of packageDirs) {
+    let pkgName = ''
+    try {
+      pkgName = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).name || ''
+    } catch { /* not a package dir */ }
+    if (!pkgName || pkgName === SELF_PACKAGE) continue
+    const ids = bridgeIdentitiesInClient(path.join(dir, 'client.js'))
+    for (const one of ids) {
+      const id = one.id.trim()
+      if (!id || seen.has(id)) continue
+      seen.add(id)
+      const short = id.slice(id.lastIndexOf('/') + 1)
+      out.push({ id, label: one.label.trim() || short })
+    }
+  }
+  return out
+}
+
 /**
  * @param {import('@deepseek-ai/cordis').Context} ctx
  */
 export function apply(ctx) {
-  // Enumerate the Loader's entries instead of waiting for each plugin to open
-  // its UI and self-register. `entries()` is the documented public surface;
-  // every read is defensive because this is only a convenience list.
-  listHostPlugins = () => {
-    const loader = typeof ctx?.get === 'function' ? ctx.get('loader') : undefined
-    if (typeof loader?.entries !== 'function') return []
-    const out = []
-    try {
-      for (const entry of loader.entries()) {
-        const opts = entry && entry.options ? entry.options : {}
-        const id = typeof opts.id === 'string' ? opts.id.trim() : ''
-        if (!id || id.startsWith('cordis:')) continue
-        if (entry && entry.disabled === true) continue
-        const short = id.slice(id.lastIndexOf('/') + 1)
-        if (short === 'dsh-credential-vault') continue // this plugin
-        // opts.name is usually a package specifier; prefer the short form so
-        // the picker stays readable. A plain (non-package) name is a friendly
-        // label and is used as-is.
-        const rawName = typeof opts.name === 'string' ? opts.name.trim() : ''
-        const label = rawName && !rawName.includes('/') ? rawName : (short || rawName)
-        if (label && !out.some((p) => p.id === id)) out.push({ id, label })
-      }
-    } catch { /* diagnostics only */ }
-    return out
+  // Discover real bridge-capable plugins from installed client.js files.
+  // This is a filesystem scan rooted at our own module location, so it works
+  // without an explicit profile path and without any plugin being opened
+  // first. The result is cached: the set of installed plugins rarely changes
+  // at runtime, and a rescan can be forced with GET /plugins?refresh=1.
+  let pluginCache = null
+  listHostPlugins = (force) => {
+    if (force || pluginCache === null) {
+      try { pluginCache = discoverBridgePlugins() } catch { pluginCache = [] }
+    }
+    return pluginCache
   }
 
   ctx.effect(() => {
