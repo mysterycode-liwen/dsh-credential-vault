@@ -15,7 +15,7 @@ window.__ModuleLoader__.load({
     // whatever port the Web GUI is on.
     var API = 'dsh-credential-vault/';
     /** Plugin version shown in Settings; keep in sync with package.json on release. */
-    var VERSION = '1.8.10';
+    var VERSION = '1.8.11';
 
     // Compare two semver-ish strings: -1 (left older), 0 (equal), 1 (left newer).
     // Used to decide "update available" against THIS client's version, so the
@@ -1127,19 +1127,40 @@ window.__ModuleLoader__.load({
     // still be authorized by typing their id in the picker's free-input box.
     var SELF_PLUGIN_ID = '@mysterycode-liwen/dsh-credential-vault';
     var REGISTRY_KEY = '@mysterycode-liwen/dsh-credential-vault/registry/v1';
+    // The Host half enumerates every currently loaded plugin (GET .../plugins),
+    // so no plugin needs to be opened first. This list is merged with the
+    // bridge's self-registry below, which supplies friendlier labels.
+    var hostPlugins = [];
+    function setHostPlugins(list) {
+      hostPlugins = Array.isArray(list) ? list.filter(function (p) {
+        return p && typeof p.id === 'string' && p.id.trim() && p.id !== SELF_PLUGIN_ID;
+      }).map(function (p) {
+        return { id: p.id.trim(), label: typeof p.label === 'string' ? p.label.trim() : '' };
+      }) : [];
+    }
     function registeredPlugins() {
       var out = [];
+      function add(id, label) {
+        id = String(id || '').trim();
+        if (!id || id === SELF_PLUGIN_ID) return;
+        var text = (typeof label === 'string' && label.trim()) ? label.trim() : pluginShortId(id);
+        var found = out.filter(function (p) { return p.id === id; })[0];
+        if (found) {
+          // Only replace a bare short-id fallback with a real name.
+          if (found.label === pluginShortId(id) && text !== found.label) found.label = text;
+          return;
+        }
+        out.push({ id: id, label: text });
+      }
+      // Self-registration first: the label a plugin declares for itself is the
+      // friendliest one. Then add anything the Host Loader knows that is not
+      // already listed (plugins whose UI was never opened).
       try {
         var g = (typeof window !== 'undefined' && window) ? window[REGISTRY_KEY] : null;
         var rows = g && Array.isArray(g.plugins) ? g.plugins : [];
-        for (var i = 0; i < rows.length; i++) {
-          var id = rows[i] && typeof rows[i].id === 'string' ? rows[i].id.trim() : '';
-          if (!id || id === SELF_PLUGIN_ID) continue;
-          var label = rows[i] && typeof rows[i].label === 'string' && rows[i].label.trim()
-            ? rows[i].label.trim() : pluginShortId(id);
-          if (!out.some(function (p) { return p.id === id; })) out.push({ id: id, label: label });
-        }
+        for (var i = 0; i < rows.length; i++) add(rows[i] && rows[i].id, rows[i] && rows[i].label);
       } catch (e) {}
+      for (var j = 0; j < hostPlugins.length; j++) add(hostPlugins[j].id, hostPlugins[j].label);
       return out;
     }
     function installedPluginIds() {
@@ -3017,6 +3038,14 @@ window.__ModuleLoader__.load({
         setEntries(initial);
         setLoaded(true);
         syncToHost(initial, true); // seed the Host snapshot on mount (immediate)
+        // Discover loaded plugins from the Host so the access picker is
+        // complete even for plugins whose UI was never opened.
+        if (typeof window !== 'undefined' && typeof window.fetch === 'function') {
+          window.fetch(API + 'plugins', { credentials: 'same-origin', headers: { accept: 'application/json' } })
+            .then(function (r) { return r.json(); })
+            .then(function (body) { if (body && body.ok) setHostPlugins(body.plugins); })
+            .catch(function () {});
+        }
       }, []);
       useEffect(function () {
         return subscribeSecurity(function () { setSecRev(function (n) { return n + 1; }); });

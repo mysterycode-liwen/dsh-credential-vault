@@ -15,7 +15,7 @@ const factory = new Function('window', `
            buildMarkdown, parseMarkdown, parseImport, EXPORT_COLS, FIELD_LABELS,
            encryptBackup, decryptBackup, detectEncrypted, ENC_FORMAT,
            linkCandidates, LINK_CATEGORIES, pruneLinksForOwnership,
-           installedPluginIds, registeredPlugins, pluginShortId, samePlugin, pluginLabel, formatAccess,
+           installedPluginIds, registeredPlugins, setHostPlugins, pluginShortId, samePlugin, pluginLabel, formatAccess,
             customKey, encodeCustomText, decodeCustomText, formatCustom, parseCustom };
 `);
 const api = factory({
@@ -230,6 +230,29 @@ assert(detectApi.pluginLabel('never-registered') === 'never-registered', 'unregi
 assert(detectApi.formatAccess(['@scope/unknown-one', 'plain-local-plugin']) === 'unknown-one、plain-local-plugin', 'formatAccess uses short ids for unknown plugins');
 const noneDetected = factory({ localStorage: { getItem() { return null; }, setItem() {} }, crypto: globalThis.crypto }).installedPluginIds();
 assert(Array.isArray(noneDetected) && noneDetected.length === 0, 'no registry -> empty detection (no crash)');
+
+// Host-provided plugins are detected without ever entering their UI.
+const hostApi = factory({ localStorage: { getItem() { return null; }, setItem() {} }, crypto: globalThis.crypto });
+hostApi.setHostPlugins([
+  { id: '@scope/dsh-mail', label: 'Mail' },
+  { id: 'local-tunnel', label: '' },
+  { id: '@mysterycode-liwen/dsh-credential-vault', label: 'Vault' },
+]);
+const hostDetected = hostApi.installedPluginIds();
+assert(hostDetected.indexOf('@scope/dsh-mail') !== -1, 'detects a Host-listed plugin never opened');
+assert(hostDetected.indexOf('local-tunnel') !== -1, 'detects an unscoped Host-listed plugin');
+assert(hostDetected.indexOf('@mysterycode-liwen/dsh-credential-vault') === -1, 'Host list excludes the vault itself');
+// Merged with self-registry: friendly label wins, no duplicate id.
+const merged = factory({
+  localStorage: { getItem() { return null; }, setItem() {} },
+  crypto: globalThis.crypto,
+  [REG_KEY]: { version: 1, plugins: [{ id: '@scope/dsh-mail', label: '邮箱 (dsh-mail)' }] },
+});
+merged.setHostPlugins([{ id: '@scope/dsh-mail', label: 'Mail' }, { id: 'local-tunnel', label: 'Tunnel' }]);
+const mergedRows = merged.registeredPlugins();
+assert(mergedRows.filter((p) => p.id === '@scope/dsh-mail').length === 1, 'Host + self-registry dedupes the same plugin id');
+assert(merged.pluginLabel('dsh-mail') === '邮箱 (dsh-mail)', 'self-registered friendly label wins over Host short label');
+assert(mergedRows.some((p) => p.id === 'local-tunnel'), 'Host-only plugin survives the merge');
 
 console.log('\n== WeChat categories round-trip ==');
 const wxMp = api.normalize(sample[3]);

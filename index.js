@@ -46,7 +46,7 @@ const MAX_LIMIT = 200
 const SUMMARY_FIELDS = ['id', 'title', 'category', 'username', 'provider', 'expiry', 'updatedAt']
 
 /** Current plugin version. Keep in sync with package.json when releasing. */
-const CURRENT_VERSION = '1.8.10'
+const CURRENT_VERSION = '1.8.11'
 
 /** Where update checks read the latest published version from (GitHub Releases latest). */
 const RELEASES_API = 'https://api.github.com/repos/mysterycode-liwen/dsh-credential-vault/releases/latest'
@@ -57,6 +57,9 @@ let updateCache = { at: 0, result: null }
 
 /** Last metadata-only snapshot received from the browser (never contains secrets). */
 let snapshot = { entries: [], updatedAt: 0 }
+
+/** Live enumerator of loaded plugins, wired in apply() from the Loader. */
+let listHostPlugins = () => []
 
 /**
  * Fields mirrored from the browser. Everything else (especially SECRET_FIELDS)
@@ -245,6 +248,18 @@ async function handle(req, res) {
       return fail(res, 404, 'NOT_FOUND')
     }
 
+    // Loaded plugins, read live from the Cordis Loader. This lets the browser
+    // offer every authorizable plugin without any plugin having to be opened
+    // first and without a hardcoded list that needs a vault release per plugin.
+    if (pathname === '/plugins' && method === 'GET') {
+      let plugins = []
+      try {
+        const rows = listHostPlugins()
+        if (Array.isArray(rows)) plugins = rows
+      } catch { /* fall back to an empty list */ }
+      return sendJson(res, 200, { ok: true, plugins })
+    }
+
     // In-memory access audit (same-origin + loopback already enforced above).
     // Contains no plaintext — only tool names, actions, ids and counts.
     if (pathname === '/audit' && method === 'GET') {
@@ -301,6 +316,32 @@ function matches(entry, query, category) {
  * @param {import('@deepseek-ai/cordis').Context} ctx
  */
 export function apply(ctx) {
+  // Enumerate the Loader's entries instead of waiting for each plugin to open
+  // its UI and self-register. `entries()` is the documented public surface;
+  // every read is defensive because this is only a convenience list.
+  listHostPlugins = () => {
+    const loader = typeof ctx?.get === 'function' ? ctx.get('loader') : undefined
+    if (typeof loader?.entries !== 'function') return []
+    const out = []
+    try {
+      for (const entry of loader.entries()) {
+        const opts = entry && entry.options ? entry.options : {}
+        const id = typeof opts.id === 'string' ? opts.id.trim() : ''
+        if (!id || id.startsWith('cordis:')) continue
+        if (entry && entry.disabled === true) continue
+        const short = id.slice(id.lastIndexOf('/') + 1)
+        if (short === 'dsh-credential-vault') continue // this plugin
+        // opts.name is usually a package specifier; prefer the short form so
+        // the picker stays readable. A plain (non-package) name is a friendly
+        // label and is used as-is.
+        const rawName = typeof opts.name === 'string' ? opts.name.trim() : ''
+        const label = rawName && !rawName.includes('/') ? rawName : (short || rawName)
+        if (label && !out.some((p) => p.id === id)) out.push({ id, label })
+      }
+    } catch { /* diagnostics only */ }
+    return out
+  }
+
   ctx.effect(() => {
     const dispose = ctx.webServer.register({
       kind: 'prefix',
