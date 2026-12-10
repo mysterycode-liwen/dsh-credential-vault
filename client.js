@@ -15,7 +15,7 @@ window.__ModuleLoader__.load({
     // whatever port the Web GUI is on.
     var API = 'dsh-credential-vault/';
     /** Plugin version shown in Settings; keep in sync with package.json on release. */
-    var VERSION = '1.8.9';
+    var VERSION = '1.8.10';
 
     // Compare two semver-ish strings: -1 (left older), 0 (equal), 1 (left newer).
     // Used to decide "update available" against THIS client's version, so the
@@ -481,13 +481,13 @@ window.__ModuleLoader__.load({
       '.cv-access-hint{font-size:11.5px;color:var(--cv-t2);margin:2px 0 6px;line-height:1.45}',
       '.cv-access-chips{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0}',
       '.cv-access-chip{display:inline-flex;align-items:center;gap:4px;padding:4px 6px 4px 9px;border-radius:999px;background:var(--cv-l2);border:1px solid var(--cv-b1);color:var(--cv-brand);font-size:11.5px}',
-      '.cv-access-opt{width:100%;text-align:left;border:none;background:transparent;color:inherit;font-family:inherit;font-size:12.5px;cursor:pointer}',
+      '.cv-access-opt{width:100%;text-align:left;border:none;background:transparent;color:var(--cv-t1);font-family:inherit;font-size:12.5px;cursor:pointer}',
       '.cv-access-opt:hover:not(:disabled){background:var(--cv-l2)}',
       '.cv-access-opt:disabled{opacity:.55;cursor:default}',
-      '.cv-access-opt-on{color:var(--cv-brand);font-weight:600}',
+      '.cv-access-opt-on{color:var(--cv-brand);font-weight:600;background:var(--cv-l2)}',
       '.cv-access-custom{display:flex;gap:6px;margin-top:8px}',
       '.cv-access-input{flex:1;min-width:0;padding:7px 9px;border-radius:8px;border:1px solid var(--cv-b1);background:var(--cv-l1);color:var(--cv-t1);font-size:12.5px;font-family:inherit}',
-      '.cv-access-add{padding:7px 12px;border-radius:8px;border:1px solid var(--cv-brand);background:var(--cv-brand);color:#fff;font-size:12.5px;cursor:pointer}',
+      '.cv-access-add{padding:7px 12px;border-radius:8px;border:1px solid var(--cv-brand);background:#2563eb;background:linear-gradient(135deg,var(--cv-brand,#2563eb),color-mix(in srgb,var(--cv-brand,#2563eb) 75%,#111));color:#fff;font-size:12.5px;cursor:pointer;transition:filter .15s}',
       '.cv-access-add:disabled{opacity:.5;cursor:default}',
       '.cv-owner-toggle{display:flex;gap:6px}',
       '.cv-owner-opt{flex:1;padding:9px 10px;border-radius:9px;border:1px solid var(--cv-b1);background:var(--cv-l1);color:var(--cv-t2);font-size:13px;font-family:inherit;cursor:pointer;transition:background .16s,color .16s,border-color .16s}',
