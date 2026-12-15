@@ -15,7 +15,7 @@ window.__ModuleLoader__.load({
     // whatever port the Web GUI is on.
     var API = 'dsh-credential-vault/';
     /** Plugin version shown in Settings; keep in sync with package.json on release. */
-    var VERSION = '1.8.12';
+    var VERSION = '1.8.13';
 
     // Compare two semver-ish strings: -1 (left older), 0 (equal), 1 (left newer).
     // Used to decide "update available" against THIS client's version, so the
@@ -66,7 +66,7 @@ window.__ModuleLoader__.load({
         fNotes: 'Notes (optional)', fNotesPh: 'Any extra info…',
         fCustomFields: 'Custom fields', fCustomFieldsHint: 'Add your own fields — text or secret — to this credential.', fCustomNone: 'No custom fields yet', fCustomName: 'Field name', fCustomNamePh: 'e.g. Backup code', fCustomTypeText: 'Text', fCustomTypeSecret: 'Secret', fCustomAdd: 'Add field', fCustomRemove: 'Remove field',
         fAccessPlugins: 'Accessible plugins', fAccessPluginsHint: 'Only these plugins may read this credential through the vault bridge. Default: none (invisible to all plugins).', fAccessNone: 'No plugins', fAccessDshMail: 'Email (dsh-mail)', fAccessOther: 'Other plugin ID…', fAccessOtherPh: 'plugin-id', fAccessAdd: 'Add', fAccessRemove: 'Remove',
-        fLinks: 'Linked credentials', linkNone: 'No API Key / Key / Other credentials yet', linkMissing: 'Linked credential no longer exists', linkPlaceholder: 'Select credentials…', linkSearch: 'Search by name…', linkSelected: 'selected', linkNoMatch: 'No matching credentials', linkClear: 'Clear',
+        fLinks: 'Linked credentials', linkNone: 'No API Key / Key / WeChat / Other credentials yet', linkMissing: 'Linked credential no longer exists', linkPlaceholder: 'Select credentials…', linkSearch: 'Search by name…', linkSelected: 'selected', linkNoMatch: 'No matching credentials', linkClear: 'Clear',
         fAppId: 'AppID', fAppIdPh: 'wx…',
         fAppSecret: 'AppSecret', fAppSecretPh: 'Application secret',
         fToken: 'Server Token', fTokenPh: 'Token from server config',
@@ -200,7 +200,7 @@ window.__ModuleLoader__.load({
         fNotes: '备注（可选）', fNotesPh: '其他信息…',
         fCustomFields: '自定义字段', fCustomFieldsHint: '为这条凭据添加自己的字段，支持文本和密钥两种类型。', fCustomNone: '暂无自定义字段', fCustomName: '字段名称', fCustomNamePh: '例如：备用码', fCustomTypeText: '文本', fCustomTypeSecret: '密钥', fCustomAdd: '添加字段', fCustomRemove: '移除字段',
         fAccessPlugins: '可访问插件', fAccessPluginsHint: '只有这些插件能通过保险箱桥读取本凭据。默认无（对所有插件不可见）。', fAccessNone: '未授权任何插件', fAccessDshMail: '邮箱（dsh-mail）', fAccessOther: '其它插件 ID…', fAccessOtherPh: '插件 ID', fAccessAdd: '添加', fAccessRemove: '移除',
-        fLinks: '关联凭据', linkNone: '还没有 API Key / 密钥 / 其他凭据', linkMissing: '关联的凭据已不存在', linkPlaceholder: '选择凭据…', linkSearch: '按名称搜索…', linkSelected: '项已选', linkNoMatch: '没有匹配的凭据', linkClear: '清空',
+        fLinks: '关联凭据', linkNone: '还没有 API Key / 密钥 / 微信公众号 / 微信小程序 / 其他凭据', linkMissing: '关联的凭据已不存在', linkPlaceholder: '选择凭据…', linkSearch: '按名称搜索…', linkSelected: '项已选', linkNoMatch: '没有匹配的凭据', linkClear: '清空',
         fAppId: 'AppID', fAppIdPh: 'wx…',
         fAppSecret: 'AppSecret', fAppSecretPh: '应用密钥',
         fToken: '服务器 Token', fTokenPh: '服务器配置里的 Token',
@@ -1049,7 +1049,7 @@ window.__ModuleLoader__.load({
     // Linked credentials stay within the same ownership scope: a company
     // credential links only company entries, personal only personal (unset
     // entries count as personal). Only linkable categories are offered.
-    var LINK_CATEGORIES = ['apikey', 'secretKey', 'other'];
+    var LINK_CATEGORIES = ['apikey', 'secretKey', 'other', 'wechatMp', 'wechatMini'];
     function pruneLinksForOwnership(links, newOwn, entries) {
       if (!Array.isArray(links) || !links.length) return links;
       var byId = {};
@@ -1923,6 +1923,8 @@ window.__ModuleLoader__.load({
             { k: 'all', label: 'filterAll' },
             { k: 'apikey', label: 'filterApikey' },
             { k: 'secretKey', label: 'filterSecretKey' },
+            { k: 'wechatMp', label: 'filterWechatMp' },
+            { k: 'wechatMini', label: 'filterWechatMini' },
             { k: 'other', label: 'filterOther' }
           ];
           var shown = candidates.filter(function (x) {

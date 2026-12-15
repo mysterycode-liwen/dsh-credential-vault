@@ -324,16 +324,19 @@ console.log('\n== Link candidates scoped by ownership ==');
     { id: 'p1', title: 'Personal API', category: 'apikey', ownership: 'personal' },
     { id: 'p2', title: 'Personal Other', category: 'other' },                 // unset = personal
     { id: 'c3', title: 'Company Account', category: 'account', ownership: 'company' }, // not linkable
+    { id: 'c4', title: 'Company Official Account', category: 'wechatMp', ownership: 'company' },
+    { id: 'c5', title: 'Company Mini Program', category: 'wechatMini', ownership: 'company' },
+    { id: 'p3', title: 'Personal Official Account', category: 'wechatMp' },
   ];
   const companyDraft = { id: 'self', category: 'other', ownership: 'company' };
   const personalDraft = { id: 'self', category: 'other', ownership: 'personal' };
   const unsetDraft = { id: 'self', category: 'other' };
   const ids = (d) => api.linkCandidates(all, d).map((x) => x.id).sort().join(',');
-  assert(ids(companyDraft) === 'c1,c2', 'company draft links only company linkable entries');
-  assert(ids(personalDraft) === 'p1,p2', 'personal draft links only personal entries (unset counted)');
-  assert(ids(unsetDraft) === 'p1,p2', 'unset draft treated as personal');
+  assert(ids(companyDraft) === 'c1,c2,c4,c5', 'company draft links only company linkable entries incl. WeChat');
+  assert(ids(personalDraft) === 'p1,p2,p3', 'personal draft links only personal entries (unset counted) incl. WeChat');
+  assert(ids(unsetDraft) === 'p1,p2,p3', 'unset draft treated as personal');
   assert(api.linkCandidates(all, { id: 'c1', ownership: 'company' }).every((x) => x.id !== 'c1'), 'self excluded from candidates');
-  assert(api.LINK_CATEGORIES.join(',') === 'apikey,secretKey,other', 'linkable categories fixed');
+  assert(api.LINK_CATEGORIES.join(',') === 'apikey,secretKey,other,wechatMp,wechatMini', 'linkable categories include WeChat Official Account & Mini Program');
 
   // Switching ownership prunes links that belong to the old scope.
   const links = ['c1', 'p1', 'missing-id'];
