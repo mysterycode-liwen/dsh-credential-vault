@@ -15,7 +15,7 @@ window.__ModuleLoader__.load({
     // whatever port the Web GUI is on.
     var API = 'dsh-credential-vault/';
     /** Plugin version shown in Settings; keep in sync with package.json on release. */
-    var VERSION = '1.9.1';
+    var VERSION = '1.9.2';
     /** Project repository, used only for the optional Star link in Settings. */
     var REPO_URL = 'https://github.com/mysterycode-liwen/dsh-credential-vault';
 
@@ -1899,7 +1899,6 @@ window.__ModuleLoader__.load({
       shield: ['M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5l8-3z'],
       info: ['M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z', 'M12 11v5', 'M12 8h.01'],
       star: ['M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z'],
-      more: ['M5 12h.01', 'M12 12h.01', 'M19 12h.01'],
       plus: ['M12 5v14', 'M5 12h14'],
       filter: ['M4 5h16l-6 7v6l-4 2v-8L4 5z'],
       copy: ['M9 9h10v10H9z', 'M5 15H4V4h11v1'],
@@ -1907,15 +1906,19 @@ window.__ModuleLoader__.load({
       import: ['M12 15V3', 'M8 11l4 4 4-4', 'M4 16v4h16v-4']
     };
     function Icon(name, size) {
-      var s = size || 16, paths = ICONS[name] || ICONS.info;
-      var fill = name === 'star' || name === 'more';
+      var s = size || 16;
       return h('svg', { viewBox: '0 0 24 24', width: s, height: s, 'aria-hidden': true, style: { display: 'block', flex: 'none' } },
-        paths.map(function (d, i) {
-          return h('path', {
-            key: i, d: d, fill: fill ? 'currentColor' : 'none', stroke: fill ? 'none' : 'currentColor',
-            strokeWidth: name === 'more' ? 0 : 1.9, strokeLinecap: 'round', strokeLinejoin: 'round'
-          });
-        })
+        name === 'more'
+          ? [5, 12, 19].map(function (cx) {
+              return h('circle', { key: cx, cx: cx, cy: 12, r: 2, fill: 'currentColor' });
+            })
+          : (ICONS[name] || ICONS.info).map(function (d, i) {
+              var fill = name === 'star';
+              return h('path', {
+                key: i, d: d, fill: fill ? 'currentColor' : 'none', stroke: fill ? 'none' : 'currentColor',
+                strokeWidth: 1.9, strokeLinecap: 'round', strokeLinejoin: 'round'
+              });
+            })
       );
     }
 

@@ -84,6 +84,9 @@ assert(byClass(panel, 'cv-filter-panel').length === 0, 'filter panel collapsed b
 assert(byClass(panel, 'cv-filter-summary').length === 0, 'no active filter summary initially');
 assert(byClass(panel, 'cv-card').length === 1, 'sample entry rendered as card');
 assert(panel.some((n) => n.tag === 'svg' && n.props.viewBox === '0 0 24 24'), 'SVG icons rendered');
+const moreBtn = byClass(panel, 'cv-btn-icon')[0];
+const moreDots = flatten(moreBtn).filter((n) => n.tag === 'circle' && n.props.fill === 'currentColor' && Number(n.props.r) >= 1.5);
+assert(moreDots.length === 3, 'More button renders three visible dots');
 
 // Exercise collapsed branches by toggling one hook value at a time.
 const baseline = hooks.slice();
