@@ -126,6 +126,15 @@ Host 侧工具在 Harness 启动时注册。重启 Harness，或在插件管理�
 
 ## 更新日志 / Changelog
 
+### 1.9.0 — 2026-12-28 — 安全与可靠性加固
+
+- 安全：访问密码与密保答案改用 PBKDF2-SHA256（210000 次迭代），登录验证时透明迁移旧哈希，移除 Web Crypto 不可用时的弱哈希降级
+- 安全：Host 端 loopback/同源校验改为 fail-closed，写请求必须携带同源 Origin 与 application/json；访问审计只记录查询长度不记录查询原文
+- 安全：凭据 ID 改用 crypto.randomUUID / getRandomValues 生成
+- 可靠性：本地存储写入失败时显示告警并提供一键导出备份，不再静默丢失数据
+- 可靠性：可访问插件发现缓存以 node_modules 的 stat 签名自动失效，安装/卸载插件后立即生效
+- 工程：新增 scripts/test-host.mjs 与 scripts/test-security-hash.mjs 回归测试，以及 scripts/release.mjs 版本同步脚本
+
 ### 1.8.13 — 2026-12-15 — 关联凭据支持微信公众号与微信小程序
 
 - 改进：「关联凭据」候选新增微信公众号、微信小程序两类凭据，可与 API Key / 密钥 / 其他一样被关联。

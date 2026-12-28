@@ -15,7 +15,7 @@ window.__ModuleLoader__.load({
     // whatever port the Web GUI is on.
     var API = 'dsh-credential-vault/';
     /** Plugin version shown in Settings; keep in sync with package.json on release. */
-    var VERSION = '1.8.13';
+    var VERSION = '1.9.0';
 
     // Compare two semver-ish strings: -1 (left older), 0 (equal), 1 (left newer).
     // Used to decide "update available" against THIS client's version, so the
@@ -146,6 +146,7 @@ window.__ModuleLoader__.load({
         encPw: 'Encryption password', encPw2: 'Confirm password', encPwShort: 'Use at least 6 characters.',
         encPwMismatch: 'Passwords do not match.', encPwRequired: 'Enter the password.',
         encBusy: 'Working…', encNoCrypto: 'This browser does not support the required encryption (Web Crypto).',
+        saveFail: 'Could not save changes.', storageFail: 'Could not write to local storage (quota or browser restriction). Export a backup now to avoid losing data.',
         encDetected: 'Encrypted backup detected', encImportHint: 'Enter the password used when exporting to decrypt this backup.',
         encUnlock: 'Decrypt', encWrongPw: 'Wrong password or corrupted file.',
         genButton: 'Generate password', genField: 'Generate a password for this field',
@@ -280,6 +281,7 @@ window.__ModuleLoader__.load({
         encPw: '加密密码', encPw2: '确认密码', encPwShort: '密码至少 6 个字符。',
         encPwMismatch: '两次输入的密码不一致。', encPwRequired: '请输入密码。',
         encBusy: '处理中…', encNoCrypto: '当前浏览器不支持所需的加密功能（Web Crypto）。',
+        saveFail: '保存失败。', storageFail: '无法写入本地存储（空间不足或浏览器限制），请立即导出备份以免数据丢失。',
         encDetected: '检测到加密备份', encImportHint: '输入导出时设置的密码以解密此备份。',
         encUnlock: '解密', encWrongPw: '密码错误或文件已损坏。',
         genButton: '生成密码', genField: '为此字段生成密码',
@@ -710,8 +712,10 @@ window.__ModuleLoader__.load({
       } catch (e) { return []; }
     }
     function saveEntries(arr) {
-      try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(arr)); } catch (e) {}
+      var ok = false;
+      try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(arr)); ok = true; } catch (e) {}
       syncToHost(arr);
+      return ok;
     }
 
     // ---- Cross-plugin encrypted bridge (ECDH P-256 + AES-GCM) ------------
@@ -880,7 +884,14 @@ window.__ModuleLoader__.load({
       syncTimer = window.setTimeout(send, SYNC_DELAY);
     }
     function uid() {
-      return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+      var c = (typeof window !== 'undefined' && window.crypto) || (typeof globalThis !== 'undefined' && globalThis.crypto);
+      if (c && typeof c.randomUUID === 'function') return c.randomUUID();
+      if (c && c.getRandomValues) {
+        var b = new Uint8Array(12);
+        c.getRandomValues(b);
+        return 'v-' + bytesToHex(b);
+      }
+      throw new Error('NO_CRYPTO');
     }
 
     // ---- Password generator ---------------------------------------------
@@ -1661,28 +1672,94 @@ window.__ModuleLoader__.load({
       for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
       return (h >>> 0).toString(16);
     }
+    function bytesToHex(bytes) {
+      var out = '';
+      for (var i = 0; i < bytes.length; i++) out += ('0' + bytes[i].toString(16)).slice(-2);
+      return out;
+    }
+    function safeEqual(a, b) {
+      if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+      var diff = 0;
+      for (var i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+      return diff === 0;
+    }
+    // Access password and security answer use PBKDF2-SHA256 (same iteration
+    // count as encrypted backups). No weak hash fallback: without Web Crypto
+    // we refuse to set or verify a password instead of downgrading security.
+    var AUTH_SALT = 'dsh-vault-auth-v1';
+    function pbkdf2Hex(text, salt, iterations) {
+      var subtle = window.crypto && window.crypto.subtle;
+      if (!subtle || typeof TextEncoder === 'undefined') return Promise.reject(new Error('NO_CRYPTO'));
+      var enc = new TextEncoder();
+      return subtle.importKey('raw', enc.encode(String(text)), 'PBKDF2', false, ['deriveBits'])
+        .then(function (baseKey) {
+          return subtle.deriveBits(
+            { name: 'PBKDF2', salt: enc.encode(String(salt)), iterations: iterations, hash: 'SHA-256' },
+            baseKey, 256
+          );
+        })
+        .then(function (buf) { return bytesToHex(new Uint8Array(buf)); });
+    }
     function hashValue(text) {
-      try {
-        if (window.crypto && window.crypto.subtle && window.crypto.subtle.digest && typeof TextEncoder !== 'undefined') {
-          var data = new TextEncoder().encode(String(text));
-          return window.crypto.subtle.digest('SHA-256', data).then(function (buf) {
-            var bytes = new Uint8Array(buf), out = '';
-            for (var i = 0; i < bytes.length; i++) out += ('0' + bytes[i].toString(16)).slice(-2);
-            return 'sha256$' + out;
-          }).catch(function () { return 'simple$' + simpleHash(text); });
-        }
-      } catch (e) {}
-      return Promise.resolve('simple$' + simpleHash(text));
+      return pbkdf2Hex(text, AUTH_SALT, KDF_ITERATIONS)
+        .then(function (hex) { return 'pbkdf2$' + KDF_ITERATIONS + '$' + hex; });
     }
     function hashWithSalt(salt, value) { return hashValue(salt + ':' + value); }
     function normalizeAnswer(s) { return String(s == null ? '' : s).trim().toLowerCase(); }
+    // Verify legacy single-SHA-256 / djb2 hashes and transparently upgrade them
+    // to PBKDF2 on the next successful authentication.
+    function verifyLegacy(salt, value, stored) {
+      if (stored.indexOf('sha256$') === 0) {
+        var subtle = window.crypto && window.crypto.subtle;
+        if (!subtle || typeof TextEncoder === 'undefined') return Promise.resolve(false);
+        return subtle.digest('SHA-256', new TextEncoder().encode(salt + ':' + value))
+          .then(function (buf) { return safeEqual('sha256$' + bytesToHex(new Uint8Array(buf)), stored); })
+          .catch(function () { return false; });
+      }
+      if (stored.indexOf('simple$') === 0) {
+        return Promise.resolve(safeEqual('simple$' + simpleHash(salt + ':' + value), stored));
+      }
+      return Promise.resolve(false);
+    }
+    function verifyStored(salt, value, stored) {
+      if (!stored) return Promise.resolve({ ok: false, upgraded: null });
+      if (stored.indexOf('pbkdf2$') === 0) {
+        var parts = stored.split('$');
+        var iterations = parseInt(parts[1], 10);
+        if (!isFinite(iterations) || iterations < 10000 || iterations > 5000000 || !parts[2]) {
+          return Promise.resolve({ ok: false, upgraded: null });
+        }
+        return pbkdf2Hex(salt + ':' + value, AUTH_SALT, iterations)
+          .then(function (hex) {
+            return { ok: safeEqual('pbkdf2$' + iterations + '$' + hex, stored), upgraded: null };
+          })
+          .catch(function () { return { ok: false, upgraded: null }; });
+      }
+      return verifyLegacy(salt, value, stored).then(function (ok) {
+        if (!ok) return { ok: false, upgraded: null };
+        return hashWithSalt(salt, value)
+          .then(function (upgraded) { return { ok: true, upgraded: upgraded }; })
+          .catch(function () { return { ok: true, upgraded: null }; });
+      });
+    }
+    function persistHashUpgrade(field, upgraded) {
+      if (!upgraded) return;
+      var next = Object.assign({}, getSecurity());
+      if (next[field] !== upgraded) { next[field] = upgraded; saveSecurity(next); }
+    }
     function verifyPassword(sec, input) {
       if (!sec || !sec.passwordHash) return Promise.resolve(false);
-      return hashWithSalt(sec.salt, input).then(function (h) { return h === sec.passwordHash; });
+      return verifyStored(sec.salt, input, sec.passwordHash).then(function (r) {
+        if (r.ok) persistHashUpgrade('passwordHash', r.upgraded);
+        return r.ok;
+      });
     }
     function verifyAnswer(sec, input) {
       if (!sec || !sec.answerHash) return Promise.resolve(false);
-      return hashWithSalt(sec.salt, normalizeAnswer(input)).then(function (h) { return h === sec.answerHash; });
+      return verifyStored(sec.salt, normalizeAnswer(input), sec.answerHash).then(function (r) {
+        if (r.ok) persistHashUpgrade('answerHash', r.upgraded);
+        return r.ok;
+      });
     }
     function isVaultLocked() {
       var sec = getSecurity();
@@ -2219,7 +2296,7 @@ window.__ModuleLoader__.load({
             saveSecurity(s);
             props.onDone();
           });
-        }).catch(function () { setErr(t('resetFail')); });
+        }).catch(function (e) { setErr(e && e.message === 'NO_CRYPTO' ? t('encNoCrypto') : t('resetFail')); });
       }
       return h('div', { className: 'cv-modal-backdrop', onMouseDown: function (e) { if (e.target === e.currentTarget) props.onCancel(); } },
         h('div', { className: 'cv-modal', role: 'dialog', 'aria-modal': 'true', tabIndex: -1,
@@ -2654,6 +2731,8 @@ window.__ModuleLoader__.load({
             s.passwordHash = h;
             saveSecurity(s);
             refresh(); setPw(''); setConfirm(''); notify('password', t('secPasswordOn'));
+          }).catch(function (e) {
+            notify('password', e && e.message === 'NO_CRYPTO' ? t('encNoCrypto') : t('saveFail'), 'err');
           });
         }
         if (s.passwordHash) {
@@ -2676,6 +2755,8 @@ window.__ModuleLoader__.load({
             s.answerHash = h;
             saveSecurity(s);
             refresh(); setAnswer(''); setQCurrent(''); notify('question', t('secQuestionSet'));
+          }).catch(function (e) {
+            notify('question', e && e.message === 'NO_CRYPTO' ? t('encNoCrypto') : t('saveFail'), 'err');
           });
         }
         if (s.passwordHash && s.question && s.answerHash) {
@@ -3034,6 +3115,7 @@ window.__ModuleLoader__.load({
       var genState = useState(null), genTarget = genState[0], setGenTarget = genState[1];
       var auditState = useState(false), auditing = auditState[0], setAuditing = auditState[1];
       var confirmState = useState(null), confirmDlg = confirmState[0], setConfirmDlg = confirmState[1];
+      var storageErrorState = useState(false), storageError = storageErrorState[0], setStorageError = storageErrorState[1];
 
       useEffect(function () {
         var initial = loadEntries();
@@ -3070,7 +3152,9 @@ window.__ModuleLoader__.load({
           clearInterval(tick);
         };
       }, []);
-      useEffect(function () { if (loaded) saveEntries(entries); }, [entries, loaded]);
+      useEffect(function () {
+        if (loaded) setStorageError(!saveEntries(entries));
+      }, [entries, loaded]);
       useEffect(function () {
         if (locale && typeof locale.subscribe === 'function') {
           var un = null;
@@ -3142,13 +3226,16 @@ window.__ModuleLoader__.load({
       function saveDraft() {
         var d = editing.draft;
         if (!d.title || !String(d.title).trim()) { setToast(t('required')); return; }
-        var item = Object.assign({}, d, {
-          id: editing.mode === 'new' ? uid() : (d.id || uid()),
-          title: String(d.title).trim(),
-          category: d.category || 'account',
-          createdAt: editing.mode === 'new' ? Date.now() : (d.createdAt || Date.now()),
-          updatedAt: Date.now()
-        });
+        var item;
+        try {
+          item = Object.assign({}, d, {
+            id: editing.mode === 'new' ? uid() : (d.id || uid()),
+            title: String(d.title).trim(),
+            category: d.category || 'account',
+            createdAt: editing.mode === 'new' ? Date.now() : (d.createdAt || Date.now()),
+            updatedAt: Date.now()
+          });
+        } catch (e) { setToast(t('encNoCrypto')); return; }
         setEntries(function (prev) {
           if (editing.mode === 'new') return prev.concat([item]);
           return prev.map(function (x) { return x.id === item.id ? item : x; });
@@ -3175,19 +3262,21 @@ window.__ModuleLoader__.load({
         setToast(ok ? t('exportDone') : t('exportFail'));
       }
       function doImport(incoming, mode) {
-        setEntries(function (prev) {
-          if (mode === 'replace') return incoming.map(function (e) {
-            var n = Object.assign({}, e); n.id = n.id || uid(); return n;
+        try {
+          setEntries(function (prev) {
+            if (mode === 'replace') return incoming.map(function (e) {
+              var n = Object.assign({}, e); n.id = n.id || uid(); return n;
+            });
+            var byId = {};
+            prev.forEach(function (e) { byId[e.id] = true; });
+            var added = incoming.filter(function (e) {
+              var id = e.id || uid();
+              if (byId[id]) return false;
+              byId[id] = true; return true;
+            }).map(function (e) { return Object.assign({}, e, { id: e.id || uid() }); });
+            return prev.concat(added);
           });
-          var byId = {};
-          prev.forEach(function (e) { byId[e.id] = true; });
-          var added = incoming.filter(function (e) {
-            var id = e.id || uid();
-            if (byId[id]) return false;
-            byId[id] = true; return true;
-          }).map(function (e) { return Object.assign({}, e, { id: e.id || uid() }); });
-          return prev.concat(added);
-        });
+        } catch (e) { setImporting(false); setToast(t('encNoCrypto')); return; }
         setImporting(false);
         setToast(t('importDone'));
       }
@@ -3250,6 +3339,10 @@ window.__ModuleLoader__.load({
             )
           ),
           h('div', { className: 'cv-notice' }, 'ⓘ ', t('localNotice')),
+          storageError ? h('div', { className: 'cv-note cv-note-err', role: 'alert', style: { margin: '8px 0' } },
+            h('span', null, '⚠'), h('span', null, t('storageFail')),
+            h('button', { className: 'cv-mini', onClick: doExport }, t('export'))
+          ) : null,
           h('div', { className: 'cv-owner-chips cv-owner-bar' },
             h('span', { className: 'cv-sort-label' }, t('fOwnership')),
             [{ k: 'all', label: 'ownershipAll' }, { k: 'personal', label: 'ownershipPersonal' }, { k: 'company', label: 'ownershipCompany' }].map(function (o) {

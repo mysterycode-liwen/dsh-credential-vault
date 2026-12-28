@@ -50,7 +50,7 @@ const MAX_LIMIT = 200
 const SUMMARY_FIELDS = ['id', 'title', 'category', 'username', 'provider', 'expiry', 'updatedAt']
 
 /** Current plugin version. Keep in sync with package.json when releasing. */
-const CURRENT_VERSION = '1.8.13'
+const CURRENT_VERSION = '1.9.0'
 
 /** Where update checks read the latest published version from (GitHub Releases latest). */
 const RELEASES_API = 'https://api.github.com/repos/mysterycode-liwen/dsh-credential-vault/releases/latest'
@@ -93,10 +93,16 @@ function sanitizeEnvelope(entry) {
 // --- in-memory access audit (no plaintext, bounded) ------------------------
 
 const MAX_AUDIT = 200
-/** @type {{at:string, tool:string, action:string, entryId?:string, query?:string, count?:number}[]} */
+/** @type {{at:string, tool:string, action:string, entryId?:string, queryLength?:number, count?:number}[]} */
 const auditLog = []
 function recordAudit(event) {
-  auditLog.push(Object.assign({ at: new Date().toISOString() }, event))
+  // Never store search text verbatim: a user may search by a secret fragment.
+  const safe = Object.assign({}, event)
+  if (Object.prototype.hasOwnProperty.call(safe, 'query')) {
+    safe.queryLength = typeof safe.query === 'string' ? safe.query.length : 0
+    delete safe.query
+  }
+  auditLog.push(Object.assign({ at: new Date().toISOString() }, safe))
   if (auditLog.length > MAX_AUDIT) auditLog.splice(0, auditLog.length - MAX_AUDIT)
 }
 
@@ -104,17 +110,26 @@ function recordAudit(event) {
 
 function isLoopback(req) {
   const address = req && req.socket ? req.socket.remoteAddress : undefined
-  if (address === undefined) return true
+  if (typeof address !== 'string' || !address) return false
   return address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1' || address.startsWith('127.')
 }
 
-function isSameOrigin(req) {
-  const origin = req && req.headers ? req.headers.origin : undefined
-  if (typeof origin !== 'string' || origin === '') return true
-  const host = req && req.headers ? req.headers.host : undefined
+function isSameOrigin(req, method = 'GET') {
+  const headers = req && req.headers ? req.headers : {}
+  const origin = headers.origin
+  const host = headers.host
   if (typeof host !== 'string' || host === '') return false
+  if (typeof origin !== 'string' || origin === '') {
+    // Writes must carry an explicit Origin; read-only GET/HEAD may omit it
+    // because browsers do not attach Origin to same-origin GET requests.
+    return method === 'GET' || method === 'HEAD'
+  }
   try {
-    return new URL(origin).host === host
+    const url = new URL(origin)
+    return (url.protocol === 'http:' || url.protocol === 'https:')
+      && url.host === host
+      && !url.username && !url.password
+      && url.pathname === '/' && !url.search && !url.hash
   } catch {
     return false
   }
@@ -218,16 +233,18 @@ async function checkForUpdate() {
 async function handle(req, res) {
   try {
     if (!isLoopback(req)) return fail(res, 403, 'NOT_LOOPBACK')
-    if (!isSameOrigin(req)) return fail(res, 403, 'BAD_ORIGIN')
 
     let pathname = (req.url || '/').split('?')[0]
     if (pathname.startsWith(PREFIX)) pathname = pathname.slice(PREFIX.length) || '/'
     const method = (req.method || 'GET').toUpperCase()
+    if (!isSameOrigin(req, method)) return fail(res, 403, 'BAD_ORIGIN')
 
     // Browser -> Host: replace the snapshot with the browser's current vault.
     // Every entry is forced through sanitizeEnvelope(), so secrets never enter
     // this process even if the browser sends a full (legacy) payload.
     if (pathname === '/entries' && method === 'POST') {
+      const contentType = String((req.headers && req.headers['content-type']) || '').toLowerCase()
+      if (!contentType.startsWith('application/json')) return fail(res, 415, 'BAD_CONTENT_TYPE')
       let body
       try {
         body = await readJson(req)
@@ -354,42 +371,67 @@ function bridgeIdentitiesInClient(file) {
 }
 
 // From this plugin's own index.js location, walk up to the nearest
-// node_modules and enumerate installed packages. Works for pnpm (symlinked
-// or hardlinked package dirs) and plain npm layouts without any config.
-function discoverBridgePlugins() {
+// node_modules. Works for pnpm (symlinked or hardlinked package dirs) and
+// plain npm layouts without any config.
+function findNodeModules() {
   const selfDir = path.dirname(fileURLToPath(import.meta.url))
   let root = selfDir
-  let nodeModules = ''
   for (let i = 0; i < 8 && root; i++) {
     const candidate = path.join(root, 'node_modules')
     try {
-      if (fs.statSync(candidate).isDirectory()) { nodeModules = candidate; break }
+      if (fs.statSync(candidate).isDirectory()) return candidate
     } catch { /* keep walking up */ }
     const parent = path.dirname(root)
     if (parent === root) break
     root = parent
   }
-  if (!nodeModules) return []
+  return ''
+}
 
+function packageDirsIn(nodeModules) {
   const out = []
-  const seen = new Set()
   let topEntries = []
   try { topEntries = fs.readdirSync(nodeModules, { withFileTypes: true }) } catch { return [] }
 
-  const packageDirs = []
   for (const ent of topEntries) {
     if (ent.name.startsWith('.')) continue
     const full = path.join(nodeModules, ent.name)
     if (ent.name.startsWith('@')) {
       let scoped = []
       try { scoped = fs.readdirSync(full, { withFileTypes: true }) } catch { continue }
-      for (const s of scoped) packageDirs.push(path.join(full, s.name))
+      for (const s of scoped) out.push(path.join(full, s.name))
     } else if (ent.isDirectory() || ent.isSymbolicLink()) {
-      packageDirs.push(full)
+      out.push(full)
     }
   }
+  return out
+}
 
-  for (const dir of packageDirs) {
+// Cheap stat-only signature: changes when a plugin is installed, removed or
+// upgraded, so the discovery cache invalidates automatically without ?refresh=1.
+function installedPluginsSignature() {
+  const nodeModules = findNodeModules()
+  if (!nodeModules) return ''
+  const parts = []
+  for (const dir of packageDirsIn(nodeModules)) {
+    for (const file of ['package.json', 'client.js']) {
+      try {
+        const st = fs.statSync(path.join(dir, file))
+        parts.push(dir + ':' + file + ':' + st.mtimeMs + ':' + st.size)
+      } catch { /* optional file */ }
+    }
+  }
+  return parts.join('|')
+}
+
+// Enumerate installed packages and extract bridge identities from their
+// client.js declarations.
+function discoverBridgePlugins() {
+  const nodeModules = findNodeModules()
+  if (!nodeModules) return []
+  const seen = new Set()
+  const out = []
+  for (const dir of packageDirsIn(nodeModules)) {
     let pkgName = ''
     try {
       pkgName = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).name || ''
@@ -415,13 +457,21 @@ export function apply(ctx) {
   // This is a filesystem scan rooted at our own module location, so it works
   // without an explicit profile path and without any plugin being opened
   // first. The result is cached: the set of installed plugins rarely changes
-  // at runtime, and a rescan can be forced with GET /plugins?refresh=1.
+  // at runtime, and a stat-only signature invalidates the cache as soon as a
+  // plugin is installed, removed or upgraded (GET /plugins?refresh=1 also works).
   let pluginCache = null
+  let pluginSig = ''
   listHostPlugins = (force) => {
-    if (force || pluginCache === null) {
-      try { pluginCache = discoverBridgePlugins() } catch { pluginCache = [] }
+    try {
+      const sig = installedPluginsSignature()
+      if (force || pluginCache === null || sig !== pluginSig) {
+        pluginCache = discoverBridgePlugins()
+        pluginSig = sig
+      }
+    } catch {
+      if (pluginCache === null) pluginCache = []
     }
-    return pluginCache
+    return pluginCache || []
   }
 
   ctx.effect(() => {
@@ -502,7 +552,7 @@ export function apply(ctx) {
             const all = Array.isArray(snapshot.entries) ? snapshot.entries : []
             const filtered = all.filter((e) => matches(e, query, category))
             const page = filtered.slice(offset, offset + limit)
-            recordAudit({ tool: 'dsh_credential_vault_read', action: 'read', category, query: query || undefined, count: page.length })
+            recordAudit({ tool: 'dsh_credential_vault_read', action: 'read', category, queryLength: query ? String(query).length : 0, count: page.length })
             return {
               total: filtered.length,
               returned: page.length,
@@ -532,4 +582,12 @@ export function apply(ctx) {
       return () => {}
     }, 'dsh-credential-vault-prompt')
   }
+}
+
+// Pure helpers re-exported for scripts/test-host.mjs. Cordis ignores extra
+// named exports on a plugin module.
+export {
+  isLoopback, isSameOrigin, sanitizeEnvelope, matches, projectEntry,
+  stripJsComments, bridgeIdentitiesInClient, installedPluginsSignature,
+  discoverBridgePlugins, recordAudit, auditLog, MASK,
 }
