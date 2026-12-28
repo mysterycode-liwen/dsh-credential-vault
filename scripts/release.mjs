@@ -66,6 +66,7 @@ const checks = [
   ['security hash tests', process.execPath, ['scripts/test-security-hash.mjs']],
   ['format round-trips', process.execPath, ['scripts/test-formats.mjs']],
   ['bridge scope tests', process.execPath, ['scripts/test-bridge-scope.mjs']],
+  ['UI smoke tests', process.execPath, ['scripts/test-ui.mjs']],
   ['package consistency', process.execPath, ['scripts/check-package.mjs']],
 ];
 for (const [label, cmd, argv] of checks) {

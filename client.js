@@ -15,7 +15,9 @@ window.__ModuleLoader__.load({
     // whatever port the Web GUI is on.
     var API = 'dsh-credential-vault/';
     /** Plugin version shown in Settings; keep in sync with package.json on release. */
-    var VERSION = '1.9.0';
+    var VERSION = '1.9.1';
+    /** Project repository, used only for the optional Star link in Settings. */
+    var REPO_URL = 'https://github.com/mysterycode-liwen/dsh-credential-vault';
 
     // Compare two semver-ish strings: -1 (left older), 0 (equal), 1 (left newer).
     // Used to decide "update available" against THIS client's version, so the
@@ -48,8 +50,9 @@ window.__ModuleLoader__.load({
         visitFail: 'Could not open the browser. Check the URL and try again.',
         visitHint: 'Returning to the conversation to open the browser…',
         edit: 'Edit', delete: 'Delete',
-        emptyTitle: 'No credentials yet', emptyText: 'Click “Add” to save your first account, password or API key.',
+        emptyTitle: 'No credentials yet', emptyText: 'Click "Add" to save your first account, password or API key.',
         emptyFiltered: 'No matches',
+        emptyFilteredHint: 'Try a different search term or clear the filters.',
         editorNew: 'New credential', editorEdit: 'Edit credential',
         fTitle: 'Name', fTitlePh: 'e.g. GitHub, Google', fTitlePhApikey: 'e.g. OpenAI, AWS, GitHub PAT', fTitlePhOther: 'e.g. Recovery codes, Wi-Fi, License',
         fTitlePhWechatMp: 'e.g. My Official Account', fTitlePhWechatMini: 'e.g. My Mini Program',
@@ -124,6 +127,15 @@ window.__ModuleLoader__.load({
         upgradeStarted: 'Upgrade started…', upgradePolling: 'Installing…', upgradeNoMarket: 'The plugin market (dshmarket) is not available here. Please update via the way you installed this plugin.',
         upgradeSuccess: 'Upgrade installed.', upgradeRestart: 'Restart DeepSeek Harness to finish.', upgradeFail: 'Upgrade failed: ',
         upgradeTitle: 'Confirm upgrade', upgradeGo: 'Upgrade',
+        starTitle: 'Support this project',
+        starDesc: 'If Credential Vault has been useful to you, a Star on GitHub is the best encouragement for me to keep maintaining and improving it.',
+        starButton: 'Star on GitHub',
+        starFootnote: 'Just a quiet link — no pop-ups, no data collection.',
+        starOpenFail: 'Could not open the GitHub page. Please copy the repository URL from README.',
+        moreActions: 'More actions', filters: 'Filters', clearFilters: 'Clear filters',
+        activeFilters: 'Active filters', aboutSection: 'About & support',
+        copyAll: 'Copy all plaintext fields', copyAllTitle: 'Copy all plaintext fields?',
+        copyAllMsg: ['This copies every non-empty field of this entry (including passwords and keys) to the clipboard in plaintext.', 'Clear your clipboard after use.'],
         export: 'Export', import: 'Import',
         exportWarn: 'Exported files contain plaintext passwords and API keys. Keep them safe and delete them when no longer needed.',
         exportDone: 'Backup downloaded', exportFail: 'Export failed', exportEmpty: 'Nothing to export',
@@ -185,6 +197,7 @@ window.__ModuleLoader__.load({
         edit: '编辑', delete: '删除',
         emptyTitle: '还没有凭据', emptyText: '点击「新增」保存第一条账号、密码或 API Key。',
         emptyFiltered: '没有匹配项',
+        emptyFilteredHint: '换个关键词，或清除筛选条件后再试。',
         editorNew: '新增凭据', editorEdit: '编辑凭据',
         fTitle: '名称', fTitlePh: '例如：GitHub、Google', fTitlePhApikey: '例如：OpenAI、AWS、GitHub PAT', fTitlePhOther: '例如：恢复码、Wi-Fi、许可证',
         fTitlePhWechatMp: '例如：我的公众号', fTitlePhWechatMini: '例如：我的小程序',
@@ -259,6 +272,15 @@ window.__ModuleLoader__.load({
         upgradeStarted: '已开始升级…', upgradePolling: '正在安装…', upgradeNoMarket: '当前不可用插件市场（dshmarket），请通过当初安装本插件的方式进行更新。',
         upgradeSuccess: '升级已安装。', upgradeRestart: '请重启 DeepSeek Harness 以完成升级。', upgradeFail: '升级失败：',
         upgradeTitle: '确认升级', upgradeGo: '立即升级',
+        starTitle: '支持这个项目',
+        starDesc: '如果凭据保险箱帮到了你，欢迎去 GitHub 仓库点个 Star，这是对我继续维护和更新最直接的鼓励。',
+        starButton: '去 GitHub 点个星',
+        starFootnote: '只是一条安静的链接，不弹窗、不收集任何数据。',
+        starOpenFail: '无法打开 GitHub 页面，可从 README 中复制仓库地址访问。',
+        moreActions: '更多操作', filters: '筛选', clearFilters: '清除筛选',
+        activeFilters: '当前筛选', aboutSection: '关于与支持',
+        copyAll: '复制全部明文', copyAllTitle: '复制全部明文字段？',
+        copyAllMsg: ['将把这条凭据的所有非空字段（含密码、密钥）以明文形式复制到剪贴板。', '使用后请及时清空剪贴板。'],
         export: '导出', import: '导入',
         exportWarn: '导出的文件包含明文密码和 API Key，请妥善保管并在不需要时删除。',
         exportDone: '备份已下载', exportFail: '导出失败', exportEmpty: '没有可导出的凭据',
@@ -394,6 +416,9 @@ window.__ModuleLoader__.load({
     var CSS = [
       '.cv-root{--cv-bg:var(--dsw-alias-bg-base,#fff);--cv-l1:var(--dsw-alias-bg-layer-1,#f6f7f9);--cv-l2:var(--dsw-alias-bg-layer-2,#eceef3);--cv-b1:var(--dsw-alias-border-l1,#e2e5eb);--cv-b2:var(--dsw-alias-border-l2,#c9cfd9);--cv-brand:var(--dsw-alias-brand-primary,#2563eb);--cv-t1:var(--dsw-alias-label-primary,#1d2129);--cv-t2:var(--dsw-alias-label-secondary,#6b7280);--cv-err:var(--dsw-alias-state-error-primary,#dc2626);--cv-ok:var(--dsw-alias-state-success-primary,#16a34a);color:var(--cv-t1);background:var(--cv-bg);font-family:inherit;font-size:14px;min-height:100%;box-sizing:border-box;position:relative}',
       '.cv-root *{box-sizing:border-box}',
+      // Consistent keyboard focus across interactive controls.
+      '.cv-root :focus-visible{outline:2px solid var(--cv-brand);outline-offset:2px}',
+      '.cv-btn:focus-visible,.cv-chip:focus-visible,.cv-mini:focus-visible,.cv-input:focus-visible,.cv-select:focus-visible,.cv-link-trigger:focus-visible,.cv-icon-btn:focus-visible,.cv-link-chip:focus-visible{box-shadow:0 0 0 3px color-mix(in srgb,var(--cv-brand) 28%,transparent);outline:none}',
       '.cv-wrap{max-width:90%;margin:0 auto;padding:28px 26px 60px}',
       '.cv-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}',
       '.cv-head-left{display:flex;align-items:center;gap:14px}',
@@ -413,7 +438,7 @@ window.__ModuleLoader__.load({
       '.cv-owner-chips{margin-left:2px}',
       '.cv-owner-bar{margin-top:18px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
       '.cv-badge-own{background:var(--cv-l2);color:var(--cv-t1)}',
-      '.cv-badge-company{background:#0a84ff;color:#fff}',
+      '.cv-badge-company{background:var(--cv-brand);color:var(--cv-bg)}',
       '.cv-reveal{display:flex;gap:6px;margin-left:auto}',
       '.cv-sort{display:flex;align-items:center;gap:6px}',
       '.cv-sort-label{color:var(--cv-t2);font-size:12px}',
@@ -427,6 +452,23 @@ window.__ModuleLoader__.load({
       '.cv-btn-primary:active{transform:translateY(1px) scale(.98);box-shadow:0 1px 4px rgba(0,0,0,.18)}',
       '.cv-btn:disabled{opacity:.55;cursor:not-allowed;transform:none;box-shadow:none}',
       '.cv-io{display:flex;gap:8px;align-items:center}',
+      '.cv-head-add{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}',
+      '.cv-btn-icon{padding:9px 10px;display:inline-flex;align-items:center;justify-content:center}',
+      '.cv-more-wrap{position:relative}',
+      '.cv-more-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:40;min-width:168px;padding:6px;border:1px solid var(--cv-b1);border-radius:11px;background:var(--cv-bg);box-shadow:0 10px 28px rgba(0,0,0,.18);display:flex;flex-direction:column;gap:2px}',
+      '.cv-more-item{display:flex;align-items:center;gap:9px;width:100%;padding:9px 11px;border:none;border-radius:8px;background:transparent;color:var(--cv-t1);font-family:inherit;font-size:13px;text-align:left;cursor:pointer}',
+      '.cv-more-item:hover{background:var(--cv-l2)}',
+      '.cv-more-item svg{color:var(--cv-t2);flex:none}',
+      // Compact collapsible filter bar: keeps the list tall in a narrow sidebar.
+      '.cv-filter-panel{margin-top:10px;padding:12px 14px;border:1px solid var(--cv-b1);border-radius:11px;background:var(--cv-l1);display:flex;flex-direction:column;gap:10px}',
+      '.cv-filter-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
+      '.cv-filter-label{color:var(--cv-t2);font-size:12px;flex:none}',
+      '.cv-filter-chips-scroll{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin}',
+      '.cv-filter-chips-scroll .cv-chip{white-space:nowrap;flex:none}',
+      '.cv-filter-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-top:2px}',
+      '.cv-filter-summary{margin-top:10px;display:flex;align-items:center;gap:8px;color:var(--cv-t2);font-size:12px;flex-wrap:wrap}',
+      '.cv-filter-btn-on{border-color:var(--cv-brand);color:var(--cv-brand)}',
+      '.cv-filter-badge{display:inline-flex;align-items:center;justify-content:center;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:var(--cv-brand);color:var(--cv-bg);font-size:10.5px;font-weight:700;margin-left:4px}',
       '.cv-import-file{margin:4px 22px 0;padding:10px 12px;border-radius:9px;background:var(--cv-l1);border:1px solid var(--cv-b1);font-size:12.5px;color:var(--cv-t1);overflow-wrap:anywhere}',
       '.cv-import-modes{display:flex;flex-direction:column;gap:10px}',
       '.cv-import-opt{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--cv-b1);border-radius:9px;cursor:pointer;background:var(--cv-l1)}',
@@ -447,14 +489,17 @@ window.__ModuleLoader__.load({
       '.cv-list-scroll::-webkit-scrollbar-thumb{background:var(--cv-b2);border-radius:8px;border:2px solid var(--cv-bg)}',
       '.cv-list-scroll::-webkit-scrollbar-thumb:hover{background:var(--cv-t2)}',
       '.cv-card{background:var(--cv-l1);border:1px solid var(--cv-b1);border-radius:12px;padding:14px 16px}',
+      '.cv-card{transition:border-color .16s,box-shadow .16s}',
+      '.cv-card:hover{border-color:var(--cv-b2);box-shadow:0 3px 14px rgba(0,0,0,.06)}',
+      '.cv-card:focus-within{border-color:var(--cv-brand)}',
       '.cv-card-head{display:flex;align-items:center;gap:9px;border-bottom:1px solid var(--cv-b1);padding-bottom:10px;margin-bottom:8px}',
       '.cv-badge{font-size:10.5px;font-weight:650;padding:3px 8px;border-radius:6px;white-space:nowrap;background:var(--cv-l2);color:var(--cv-t2)}',
-      '.cv-badge-apikey{background:var(--cv-brand);color:var(--cv-bg)}',
-      '.cv-badge-account{color:var(--cv-brand)}',
+      '.cv-badge-apikey{background:color-mix(in srgb,var(--cv-brand) 14%,var(--cv-bg));color:var(--cv-brand)}',
+      '.cv-badge-account{background:color-mix(in srgb,var(--cv-brand) 10%,var(--cv-bg));color:var(--cv-brand)}',
       '.cv-badge-other{background:var(--cv-l2);color:var(--cv-t2)}',
-      '.cv-badge-wechatMp{background:#07c160;color:#fff}',
-      '.cv-badge-wechatMini{background:#10aec2;color:#fff}',
-      '.cv-badge-secretKey{background:#8b5cf6;color:#fff}',
+      '.cv-badge-wechatMp{background:color-mix(in srgb,#07c160 14%,var(--cv-bg));color:color-mix(in srgb,#07c160 85%,var(--cv-t1))}',
+      '.cv-badge-wechatMini{background:color-mix(in srgb,#10aec2 14%,var(--cv-bg));color:color-mix(in srgb,#10aec2 85%,var(--cv-t1))}',
+      '.cv-badge-secretKey{background:color-mix(in srgb,#8b5cf6 14%,var(--cv-bg));color:color-mix(in srgb,#8b5cf6 85%,var(--cv-t1))}',
       '.cv-links{margin:10px 0 2px;padding-top:8px;border-top:1px dashed var(--cv-b1)}',
       '.cv-link-chip{display:inline-flex;align-items:center;gap:3px;margin:3px 5px 0 0;padding:4px 9px;border:1px solid var(--cv-b1);border-radius:999px;background:var(--cv-l2);color:var(--cv-brand);font-size:11.5px;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
       '.cv-link-chip:hover{border-color:var(--cv-brand)}',
@@ -489,7 +534,7 @@ window.__ModuleLoader__.load({
       '.cv-access-opt-on{color:var(--cv-brand);font-weight:600;background:var(--cv-l2)}',
       '.cv-access-custom{display:flex;gap:6px;margin-top:8px}',
       '.cv-access-input{flex:1;min-width:0;padding:7px 9px;border-radius:8px;border:1px solid var(--cv-b1);background:var(--cv-l1);color:var(--cv-t1);font-size:12.5px;font-family:inherit}',
-      '.cv-access-add{padding:7px 12px;border-radius:8px;border:1px solid var(--cv-brand);background:#2563eb;background:linear-gradient(135deg,var(--cv-brand,#2563eb),color-mix(in srgb,var(--cv-brand,#2563eb) 75%,#111));color:#fff;font-size:12.5px;cursor:pointer;transition:filter .15s}',
+      '.cv-access-add{padding:7px 12px;border-radius:8px;border:1px solid var(--cv-brand);background:linear-gradient(135deg,var(--cv-brand),color-mix(in srgb,var(--cv-brand) 78%,#111));color:var(--cv-bg);font-size:12.5px;cursor:pointer;transition:filter .15s}',
       '.cv-access-add:disabled{opacity:.5;cursor:default}',
       '.cv-owner-toggle{display:flex;gap:6px}',
       '.cv-owner-opt{flex:1;padding:9px 10px;border-radius:9px;border:1px solid var(--cv-b1);background:var(--cv-l1);color:var(--cv-t2);font-size:13px;font-family:inherit;cursor:pointer;transition:background .16s,color .16s,border-color .16s}',
@@ -500,6 +545,8 @@ window.__ModuleLoader__.load({
       '.cv-icon-btn{width:28px;height:28px;border-radius:7px;border:1px solid transparent;background:transparent;color:var(--cv-t2);cursor:pointer;font-size:14px;line-height:1;display:flex;align-items:center;justify-content:center}',
       '.cv-icon-btn:hover{background:var(--cv-l2);color:var(--cv-t1)}',
       '.cv-icon-btn.cv-danger:hover{background:var(--cv-l2);color:var(--cv-err)}',
+      '.cv-icon-btn:hover:not(.cv-danger){color:var(--cv-brand)}',
+      '.cv-card-action-svg{display:inline-flex;align-items:center;justify-content:center}',
       '.cv-field{margin:7px 0}',
       '.cv-field-label{font-size:11px;color:var(--cv-t2);margin-bottom:3px;text-transform:uppercase;letter-spacing:.4px}',
       '.cv-field-row{display:flex;align-items:flex-start;gap:6px}',
@@ -553,21 +600,21 @@ window.__ModuleLoader__.load({
       '.cv-secret-toggle:hover{background:var(--cv-l2);color:var(--cv-t1)}',
       '.cv-text-security{-webkit-text-security:disc}',
       '.cv-modal-foot{display:flex;justify-content:flex-end;gap:10px;padding:16px 22px 20px}',
-      '.cv-toast{position:fixed;top:18px;left:50%;transform:translateX(-50%);background:var(--cv-t1);color:var(--cv-bg);padding:12px 22px;border-radius:12px;font-size:14px;font-weight:600;z-index:10000;box-shadow:0 12px 32px rgba(0,0,0,.3);animation:cv-toast-in .18s ease-out}',
+      '.cv-toast{position:absolute;top:18px;left:50%;transform:translateX(-50%);background:var(--cv-t1);color:var(--cv-bg);padding:12px 22px;border-radius:12px;font-size:14px;font-weight:600;z-index:10000;box-shadow:0 12px 32px rgba(0,0,0,.3);animation:cv-toast-in .18s ease-out;max-width:92%;text-align:center}',
       '@keyframes cv-toast-in{from{opacity:0;transform:translateX(-50%) translateY(-10px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}',
       '.cv-lock{min-height:100%;display:flex;align-items:center;justify-content:center;padding:48px 20px;position:relative;overflow:hidden}',
       '.cv-lock:before{content:"";position:absolute;top:-140px;left:50%;transform:translateX(-50%);width:520px;height:320px;background:radial-gradient(ellipse at center,var(--cv-brand),transparent 68%);opacity:.13;pointer-events:none}',
       '.cv-lock-card{position:relative;width:100%;max-width:392px;background:var(--cv-l1);border:1px solid var(--cv-b1);border-radius:20px;padding:36px 32px 28px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.16),0 2px 8px rgba(0,0,0,.05);animation:cv-lock-in .32s cubic-bezier(.2,.8,.2,1)}',
       '.cv-lock-card:before{content:"";position:absolute;left:0;right:0;top:0;height:3px;border-radius:20px 20px 0 0;background:linear-gradient(90deg,transparent,var(--cv-brand),transparent)}',
       '@keyframes cv-lock-in{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}',
-      '.cv-lock-icon{display:inline-flex;align-items:center;justify-content:center;width:60px;height:60px;margin-bottom:16px;border-radius:18px;color:var(--cv-brand);background:linear-gradient(145deg,var(--cv-l2),var(--cv-l1));border:1px solid var(--cv-b1);box-shadow:0 6px 18px rgba(37,99,235,.14),inset 0 1px 0 rgba(255,255,255,.5)}',
+      '.cv-lock-icon{display:inline-flex;align-items:center;justify-content:center;width:60px;height:60px;margin-bottom:16px;border-radius:18px;color:var(--cv-brand);background:linear-gradient(145deg,var(--cv-l2),var(--cv-l1));border:1px solid var(--cv-b1);box-shadow:0 6px 18px color-mix(in srgb,var(--cv-brand) 16%,transparent),inset 0 1px 0 rgba(255,255,255,.5)}',
       '.cv-lock-card h2{margin:0 0 6px;font-size:20px;font-weight:650;letter-spacing:.2px}',
       '.cv-lock-card p{margin:0 0 24px;color:var(--cv-t2);font-size:13px;line-height:1.5}',
       '.cv-lock-form{display:flex;flex-direction:column;gap:14px;text-align:left}',
       '.cv-lock-form .cv-input{text-align:left;padding:11px 13px;border-radius:10px;transition:border-color .15s,box-shadow .15s}',
       '.cv-lock-form .cv-input:focus{border-color:var(--cv-brand);box-shadow:0 0 0 3px rgba(37,99,235,.14)}',
       '.cv-lock-actions{display:flex;flex-direction:column;gap:12px;margin-top:8px}',
-      '.cv-lock-actions .cv-btn-primary{width:100%;padding:11px;border-radius:10px;font-weight:600;background:linear-gradient(135deg,var(--cv-brand),color-mix(in srgb,var(--cv-brand) 78%,#111));border:none;box-shadow:0 6px 16px rgba(37,99,235,.28);transition:filter .15s,transform .1s}',
+      '.cv-lock-actions .cv-btn-primary{width:100%;padding:11px;border-radius:10px;font-weight:600;background:linear-gradient(135deg,var(--cv-brand),color-mix(in srgb,var(--cv-brand) 78%,#111));border:none;box-shadow:0 6px 16px color-mix(in srgb,var(--cv-brand) 28%,transparent);transition:filter .15s,transform .1s}',
       '.cv-lock-actions .cv-btn-primary:hover{filter:brightness(1.06)}',
       '.cv-lock-actions .cv-btn-primary:active{transform:translateY(1px)}',
       '.cv-lock-actions .cv-btn-primary:disabled{opacity:.6;box-shadow:none;cursor:not-allowed}',
@@ -582,6 +629,8 @@ window.__ModuleLoader__.load({
       '.cv-settings-card{margin-top:20px;background:var(--cv-l1);border:1px solid var(--cv-b1);border-radius:12px;padding:18px 20px}',
       '.cv-settings-card h3{margin:0 0 4px;font-size:15px;font-weight:620}',
       '.cv-settings-card .cv-card-sub{margin:0 0 16px;color:var(--cv-t2);font-size:12.5px;line-height:1.5}',
+      '.cv-settings-section-title{margin:26px 0 0;font-size:12px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:var(--cv-t2)}',
+      '.cv-about-group .cv-settings-card{margin-top:10px}',
       '.cv-update-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}',
       '.cv-update-row .cv-form-label{color:var(--cv-t1);font-size:13px}',
       '.cv-upgrade-status{margin-top:10px;font-size:12.5px;color:var(--cv-t2);line-height:1.6}',
@@ -1841,6 +1890,35 @@ window.__ModuleLoader__.load({
       );
     }
 
+    // Unified 24x24 stroke icons — consistent across OS themes (no emoji drift).
+    var ICONS = {
+      edit: ['M12 20h9', 'M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z'],
+      trash: ['M3 6h18', 'M8 6V4h8v2', 'M6 6l1 14h10l1-14', 'M10 11v6', 'M14 11v6'],
+      link: ['M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71', 'M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71'],
+      plug: ['M9 2v6', 'M15 2v6', 'M6 8h12v3a6 6 0 0 1-12 0V8z', 'M12 17v5'],
+      shield: ['M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5l8-3z'],
+      info: ['M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z', 'M12 11v5', 'M12 8h.01'],
+      star: ['M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z'],
+      more: ['M5 12h.01', 'M12 12h.01', 'M19 12h.01'],
+      plus: ['M12 5v14', 'M5 12h14'],
+      filter: ['M4 5h16l-6 7v6l-4 2v-8L4 5z'],
+      copy: ['M9 9h10v10H9z', 'M5 15H4V4h11v1'],
+      export: ['M12 3v12', 'M8 7l4-4 4 4', 'M4 16v4h16v-4'],
+      import: ['M12 15V3', 'M8 11l4 4 4-4', 'M4 16v4h16v-4']
+    };
+    function Icon(name, size) {
+      var s = size || 16, paths = ICONS[name] || ICONS.info;
+      var fill = name === 'star' || name === 'more';
+      return h('svg', { viewBox: '0 0 24 24', width: s, height: s, 'aria-hidden': true, style: { display: 'block', flex: 'none' } },
+        paths.map(function (d, i) {
+          return h('path', {
+            key: i, d: d, fill: fill ? 'currentColor' : 'none', stroke: fill ? 'none' : 'currentColor',
+            strokeWidth: name === 'more' ? 0 : 1.9, strokeLinecap: 'round', strokeLinejoin: 'round'
+          });
+        })
+      );
+    }
+
     function PanelIcon(props) {
       var onClick = function (e) {
         if (props && typeof props.onClick === 'function') { try { props.onClick(e); } catch (_) {} }
@@ -1896,19 +1974,25 @@ window.__ModuleLoader__.load({
         return h('button', {
           key: id, className: 'cv-link-chip', title: target.title,
           onClick: function () { props.onGo(id); }
-        }, '🔗 ' + target.title + (tc ? ' · ' + t(tc.label) : ''));
+        }, h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 4 } }, Icon('link', 12), target.title + (tc ? ' · ' + t(tc.label) : '')));
       }).filter(Boolean) : [];
       var accessChips = Array.isArray(e.accessPlugins) && e.accessPlugins.length ? e.accessPlugins.map(function (id) {
-        return h('span', { key: id, className: 'cv-access-chip', title: id }, '🔌 ' + pluginLabel(id));
+        return h('span', { key: id, className: 'cv-access-chip', title: id }, Icon('plug', 12), pluginLabel(id));
       }) : [];
-      return h('div', { className: 'cv-card' },
+      return h('div', {
+        className: 'cv-card', tabIndex: 0,
+        onKeyDown: function (ev) {
+          if (ev.target === ev.currentTarget && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); props.onEdit(); }
+        }
+      },
         h('div', { className: 'cv-card-head' },
           h('span', { className: 'cv-badge cv-badge-' + cat }, catLabel),
           h('span', { className: 'cv-badge cv-badge-own' + (e.ownership === 'company' ? ' cv-badge-company' : ''), title: t('fOwnership') }, ownLabel),
           h('span', { className: 'cv-card-title', title: e.title }, e.title),
           h('div', { className: 'cv-card-actions' },
-            h('button', { className: 'cv-icon-btn', onClick: props.onEdit, title: t('edit'), 'aria-label': t('edit') }, '✎'),
-            h('button', { className: 'cv-icon-btn cv-danger', onClick: props.onDelete, title: t('delete'), 'aria-label': t('delete') }, '🗑')
+            h('button', { className: 'cv-icon-btn', onClick: props.onCopyAll, title: t('copyAll'), 'aria-label': t('copyAll') }, Icon('copy', 15)),
+            h('button', { className: 'cv-icon-btn', onClick: props.onEdit, title: t('edit'), 'aria-label': t('edit') }, Icon('edit', 15)),
+            h('button', { className: 'cv-icon-btn cv-danger', onClick: props.onDelete, title: t('delete'), 'aria-label': t('delete') }, Icon('trash', 15))
           )
         ),
         h('div', { className: 'cv-card-body' },
@@ -2581,6 +2665,7 @@ window.__ModuleLoader__.load({
       var upgradeConfirmState = useState(null), upgradeConfirmDlg = upgradeConfirmState[0], setUpgradeConfirmDlg = upgradeConfirmState[1];
       var auditState = useState(null), auditData = auditState[0], setAudit = auditState[1];
       var auditLoadingState = useState(false), auditLoading = auditLoadingState[0], setAuditLoading = auditLoadingState[1];
+      var starMsgState = useState(''), starMsg = starMsgState[0], setStarMsg = starMsgState[1];
       var pollRef = useRef(null);
       // Inline card messages: shown inside the settings card where the action
       // happened, so feedback lands exactly where the user is looking.
@@ -2830,7 +2915,6 @@ window.__ModuleLoader__.load({
             h('h3', null, t('secEnable')),
             h('div', { className: 'cv-switch-row' },
               h('div', null,
-                h('div', { className: 'cv-switch-label' }, t('secEnable')),
                 h('div', { className: 'cv-switch-hint' }, t('secEnableHint'))
               ),
               h('button', { type: 'button', className: 'cv-switch', role: 'switch', 'aria-checked': sec.enabled ? 'true' : 'false',
@@ -2852,7 +2936,6 @@ window.__ModuleLoader__.load({
             h('h3', null, t('secIdle')),
             h('div', { className: 'cv-switch-row' },
               h('div', null,
-                h('div', { className: 'cv-switch-label' }, t('secIdle')),
                 h('div', { className: 'cv-switch-hint' }, t('secIdleHint'))
               ),
               h('button', { type: 'button', className: 'cv-switch', role: 'switch', 'aria-checked': sec.idleEnabled ? 'true' : 'false',
@@ -2945,7 +3028,9 @@ window.__ModuleLoader__.load({
               h('p', { className: 'cv-card-sub', style: { marginTop: 8, marginBottom: 0 } }, t('auditTotal') + '：' + (auditData.total || 0))
             ) : null
           ),
-          h('div', { className: 'cv-settings-card' },
+          h('div', { className: 'cv-about-group' },
+            h('h3', { className: 'cv-settings-section-title' }, t('aboutSection')),
+            h('div', { className: 'cv-settings-card' },
             h('h3', null, t('updateTitle')),
             h('p', { className: 'cv-card-sub' }, t('updateDesc')),
             h('div', { className: 'cv-update-row' },
@@ -2965,6 +3050,26 @@ window.__ModuleLoader__.load({
                 )
               : null,
             upgradeMsg ? h('div', { className: 'cv-upgrade-status' + (upgradeMsg.kind === 'ok' ? ' cv-ok' : upgradeMsg.kind === 'err' ? ' cv-err' : ''), role: 'status' }, upgradeMsg.text) : null
+          ),
+          h('div', { className: 'cv-settings-card' },
+            h('h3', null, t('starTitle')),
+            h('p', { className: 'cv-card-sub' }, t('starDesc')),
+            h('div', { className: 'cv-update-row' },
+              h('button', {
+                type: 'button', className: 'cv-btn cv-btn-primary',
+                onClick: function () {
+                  try {
+                    var w = window.open(REPO_URL, '_blank', 'noopener,noreferrer');
+                    if (!w) setStarMsg(t('starOpenFail'));
+                  } catch (e) { setStarMsg(t('starOpenFail')); }
+                }
+              }, h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 6 } }, Icon('star', 15), t('starButton'))),
+              h('span', { className: 'cv-card-sub', style: { margin: 0 } }, t('starFootnote'))
+            ),
+            starMsg ? h('div', { className: 'cv-note cv-note-err', role: 'status', style: { marginTop: 10, marginBottom: 0 } },
+              h('span', null, '⚠'), h('span', null, starMsg)
+            ) : null
+          )
           ),
           upgradeConfirmDlg ? h(ConfirmModal, {
             t: t, title: upgradeConfirmDlg.title, message: upgradeConfirmDlg.message, confirmLabel: upgradeConfirmDlg.confirmLabel,
@@ -3116,6 +3221,8 @@ window.__ModuleLoader__.load({
       var auditState = useState(false), auditing = auditState[0], setAuditing = auditState[1];
       var confirmState = useState(null), confirmDlg = confirmState[0], setConfirmDlg = confirmState[1];
       var storageErrorState = useState(false), storageError = storageErrorState[0], setStorageError = storageErrorState[1];
+      var moreState = useState(false), moreOpen = moreState[0], setMoreOpen = moreState[1];
+      var filterOpenState = useState(false), filterOpen = filterOpenState[0], setFilterOpen = filterOpenState[1];
 
       useEffect(function () {
         var initial = loadEntries();
@@ -3167,6 +3274,38 @@ window.__ModuleLoader__.load({
         var id = setTimeout(function () { setToast(''); }, 2200);
         return function () { clearTimeout(id); };
       }, [toast]);
+      useEffect(function () {
+        if (!moreOpen) return;
+        function onDoc(ev) {
+          var el = ev.target && ev.target.closest ? ev.target.closest('.cv-more-wrap') : null;
+          if (!el) setMoreOpen(false);
+        }
+        function onKey(ev) { if (ev.key === 'Escape') setMoreOpen(false); }
+        document.addEventListener('mousedown', onDoc);
+        document.addEventListener('keydown', onKey);
+        return function () {
+          document.removeEventListener('mousedown', onDoc);
+          document.removeEventListener('keydown', onKey);
+        };
+      }, [moreOpen]);
+
+      function clearFilters() { setQuery(''); setFilter('all'); setOwnerFilter('all'); }
+      function copyAllFields(e) {
+        var lines = [t('fTitle') + ': ' + (e.title || '')];
+        var cat = e.category || 'account';
+        schemaOf(cat).slice(1).forEach(function (f) {
+          if (f.key === 'links' || f.key === 'accessPlugins' || f.key === 'ownership' || f.key === 'customFields') return;
+          if (e[f.key] !== '' && e[f.key] != null) lines.push(t(f.label) + ': ' + e[f.key]);
+        });
+        (Array.isArray(e.customFields) ? e.customFields : []).forEach(function (cf) {
+          if (cf && cf.key && e[cf.key] !== '' && e[cf.key] != null) lines.push(cf.name + ': ' + e[cf.key]);
+        });
+        var text = lines.join('\n');
+        setConfirmDlg({
+          title: t('copyAllTitle'), message: t('copyAllMsg'), confirmLabel: t('copyAll'),
+          onConfirm: function () { setConfirmDlg(null); copyText(text); }
+        });
+      }
 
       function copyText(text) {
         try {
@@ -3320,6 +3459,15 @@ window.__ModuleLoader__.load({
         return h(LockScreen, { t: t, idle: false, onUnlocked: function () { setSecRev(function (n) { return n + 1; }); } });
       }
 
+      var activeParts = [];
+      if (String(query).trim()) activeParts.push('「' + String(query).trim() + '」');
+      if (ownerFilter !== 'all') activeParts.push(t(ownerFilter === 'company' ? 'ownershipCompany' : 'ownershipPersonal'));
+      if (filter !== 'all') {
+        var fm = FILTERS.filter(function (f) { return f.k === filter; })[0];
+        if (fm) activeParts.push(t(fm.label));
+      }
+      var filterCount = activeParts.length;
+
       return h('div', { className: 'cv-root cv-panelroot' },
         h('style', null, CSS),
         h('div', { className: 'cv-wrap' },
@@ -3332,28 +3480,39 @@ window.__ModuleLoader__.load({
               )
             ),
             h('div', { className: 'cv-io' },
-              h('button', { className: 'cv-btn', onClick: function () { setAuditing(true); } }, '🛡 ' + t('auditButton')),
-              h('button', { className: 'cv-btn', onClick: doExport }, t('export')),
-              h('button', { className: 'cv-btn', onClick: function () { setImporting(true); } }, t('import')),
-              h('button', { className: 'cv-btn cv-btn-primary', onClick: openNew }, '+ ' + t('add'))
+              h('div', { className: 'cv-more-wrap' },
+                h('button', {
+                  type: 'button', className: 'cv-btn cv-btn-icon', title: t('moreActions'), 'aria-label': t('moreActions'),
+                  'aria-haspopup': 'menu', 'aria-expanded': moreOpen ? 'true' : 'false',
+                  onClick: function () { setMoreOpen(!moreOpen); }
+                }, Icon('more', 18)),
+                moreOpen ? h('div', { className: 'cv-more-menu', role: 'menu' },
+                  h('button', { className: 'cv-more-item', role: 'menuitem', onClick: function () { setMoreOpen(false); setAuditing(true); } }, Icon('shield', 16), t('auditButton')),
+                  h('button', { className: 'cv-more-item', role: 'menuitem', onClick: function () { setMoreOpen(false); doExport(); } }, Icon('export', 16), t('export')),
+                  h('button', { className: 'cv-more-item', role: 'menuitem', onClick: function () { setMoreOpen(false); setImporting(true); } }, Icon('import', 16), t('import'))
+                ) : null
+              ),
+              h('button', { className: 'cv-btn cv-btn-primary cv-head-add', onClick: openNew }, Icon('plus', 15), t('add'))
             )
           ),
-          h('div', { className: 'cv-notice' }, 'ⓘ ', t('localNotice')),
+          h('div', { className: 'cv-notice', style: { display: 'flex', alignItems: 'flex-start', gap: 7 } },
+            h('span', { style: { color: 'var(--cv-t2)', flex: 'none', marginTop: 1 } }, Icon('info', 14)),
+            h('span', null, t('localNotice'))
+          ),
           storageError ? h('div', { className: 'cv-note cv-note-err', role: 'alert', style: { margin: '8px 0' } },
             h('span', null, '⚠'), h('span', null, t('storageFail')),
             h('button', { className: 'cv-mini', onClick: doExport }, t('export'))
           ) : null,
-          h('div', { className: 'cv-owner-chips cv-owner-bar' },
-            h('span', { className: 'cv-sort-label' }, t('fOwnership')),
-            [{ k: 'all', label: 'ownershipAll' }, { k: 'personal', label: 'ownershipPersonal' }, { k: 'company', label: 'ownershipCompany' }].map(function (o) {
-              return h('button', { key: o.k, className: 'cv-chip' + (ownerFilter === o.k ? ' cv-chip-on' : ''), onClick: function () { setOwnerFilter(o.k); } }, t(o.label));
-            })
-          ),
           h('div', { className: 'cv-toolbar' },
             h('input', { className: 'cv-search', placeholder: t('search'), value: query, onChange: function (ev) { setQuery(ev.target.value); } }),
-            h('div', { className: 'cv-chips' }, FILTERS.map(function (f) {
-              return h('button', { key: f.k, className: 'cv-chip' + (filter === f.k ? ' cv-chip-on' : ''), onClick: function () { setFilter(f.k); } }, t(f.label));
-            })),
+            h('button', {
+              type: 'button', className: 'cv-mini' + (filterOpen || filterCount ? ' cv-filter-btn-on' : ''),
+              'aria-expanded': filterOpen ? 'true' : 'false',
+              onClick: function () { setFilterOpen(!filterOpen); }
+            },
+              h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 5 } }, Icon('filter', 13), t('filters'),
+                filterCount ? h('span', { className: 'cv-filter-badge' }, filterCount) : null)
+            ),
             h('div', { className: 'cv-sort' },
               h('span', { className: 'cv-sort-label' }, t('sort')),
               h('select', { className: 'cv-select', value: sort, onChange: function (ev) { setSort(ev.target.value); } },
@@ -3362,10 +3521,25 @@ window.__ModuleLoader__.load({
                 h('option', { value: 'category' }, t('sortCategory'))
               )
             ),
-            h('div', { className: 'cv-reveal' },
+          ),
+          filterOpen ? h('div', { className: 'cv-filter-panel' },
+            h('div', { className: 'cv-filter-line' },
+              h('span', { className: 'cv-filter-label' }, t('fOwnership')),
+              [{ k: 'all', label: 'ownershipAll' }, { k: 'personal', label: 'ownershipPersonal' }, { k: 'company', label: 'ownershipCompany' }].map(function (o) {
+                return h('button', { key: o.k, className: 'cv-chip' + (ownerFilter === o.k ? ' cv-chip-on' : ''), onClick: function () { setOwnerFilter(o.k); } }, t(o.label));
+              })
+            ),
+            h('div', { className: 'cv-filter-chips-scroll' }, FILTERS.map(function (f) {
+              return h('button', { key: f.k, className: 'cv-chip' + (filter === f.k ? ' cv-chip-on' : ''), onClick: function () { setFilter(f.k); } }, t(f.label));
+            })),
+            h('div', { className: 'cv-filter-foot' },
+              h('button', { className: 'cv-mini', onClick: clearFilters }, t('clearFilters')),
               h('button', { className: 'cv-mini', onClick: toggleAll }, allRevealed() ? t('hideAll') : t('revealAll'))
             )
-          ),
+          ) : (filterCount ? h('div', { className: 'cv-filter-summary' },
+            h('span', null, t('activeFilters') + '：' + activeParts.join(' · ')),
+            h('button', { className: 'cv-mini', onClick: clearFilters }, t('clearFilters'))
+          ) : null),
           h('div', { className: 'cv-count' }, list.length + ' ' + t('items')),
           h('div', { className: 'cv-list-scroll' },
             h('div', { className: 'cv-list' },
@@ -3373,7 +3547,12 @@ window.__ModuleLoader__.load({
                 ? h('div', { className: 'cv-empty' },
                     h('div', { className: 'cv-empty-icon' }, Shield(44)),
                     h('h3', null, entries.length === 0 ? t('emptyTitle') : t('emptyFiltered')),
-                    h('p', null, entries.length === 0 ? t('emptyText') : t('search'))
+                    h('p', null, entries.length === 0 ? t('emptyText') : t('emptyFilteredHint')),
+                    h('div', { style: { marginTop: 16, display: 'flex', justifyContent: 'center', gap: 8 } },
+                      entries.length === 0
+                        ? h('button', { className: 'cv-btn cv-btn-primary', onClick: openNew }, Icon('plus', 15), t('add'))
+                        : h('button', { className: 'cv-btn', onClick: clearFilters }, t('clearFilters'))
+                    )
                   )
                 : list.map(function (e) {
                     return h(Card, {
@@ -3383,6 +3562,7 @@ window.__ModuleLoader__.load({
                       onEdit: function () { openEdit(e); },
                       onDelete: function () { delEntry(e.id); },
                       onCopy: copyText,
+                      onCopyAll: function () { copyAllFields(e); },
                       onVisit: visitUrl
                     });
                   })

@@ -393,9 +393,9 @@ assert(cfAcct.customFields === undefined, 'customFields stripped from non-other 
 console.log('\n== Card renders "other" custom fields without crashing ==');
 {
   const fsrc = fs.readFileSync('client.js', 'utf8');
-  const s0 = fsrc.indexOf('    function Field(props) {');
+  const s0 = fsrc.indexOf('    var ICONS = {');
   const e0 = fsrc.indexOf('    function EditorModal(props) {', s0);
-  if (s0 < 0 || e0 < 0) throw new Error('Field/Card markers not found');
+  if (s0 < 0 || e0 < 0) throw new Error('Icon/Field/Card markers not found');
   class VNode { constructor(tag, props, children) { this.tag = tag; this.props = props; this.children = children; } }
   function validate(c) {
     if (Array.isArray(c)) { c.forEach(validate); return; }
@@ -435,7 +435,7 @@ console.log('\n== Card renders "other" custom fields without crashing ==');
       entry: { id: 'x', title: '测试', category: 'other',
         customFields: [{ key: 'cf_test', name: '测试字段', type: 'text' }], cf_test: '值' },
       t: (k) => k, entries: [], revealed: false,
-      onToggle() {}, onCopy() {}, onVisit() {}, onGo() {}, onEdit() {}, onDelete() {}
+      onToggle() {}, onCopy() {}, onCopyAll() {}, onVisit() {}, onGo() {}, onEdit() {}, onDelete() {}
     });
   } catch (e) { err = e; }
   assert(!err, 'Card renders an "other" entry with custom fields (no crash)' + (err ? ' -> ' + err.message : ''));

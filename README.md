@@ -3,6 +3,7 @@
 [![npm version](https://img.shields.io/npm/v/@mysterycode-liwen/dsh-credential-vault.svg)](https://www.npmjs.com/package/@mysterycode-liwen/dsh-credential-vault)
 [![license](https://img.shields.io/npm/l/@mysterycode-liwen/dsh-credential-vault.svg)](LICENSE)
 [![DeepSeek Harness plugin](https://img.shields.io/badge/DeepSeek%20Harness-plugin-4C6EF5)](https://github.com/deepseek-ai/DeepSeek-Harness)
+[![GitHub stars](https://img.shields.io/github/stars/mysterycode-liwen/dsh-credential-vault?style=social)](https://github.com/mysterycode-liwen/dsh-credential-vault)
 
 一个 [DeepSeek Harness](https://github.com/deepseek-ai/DeepSeek-Harness) 侧边栏插件：把账号密码、API Key、恢复码等凭据集中保存在本机，并提供一个 Agent 工具让 Harness 读取。
 
@@ -20,6 +21,7 @@ A sidebar plugin for DeepSeek Harness that keeps accounts, passwords, API keys a
 - [常见问题](#常见问题--faq)
 - [更新日志](#更新日志--changelog)
 - [发布](#发布--publishing)
+- [支持](#支持--support)
 - [许可](#许可--license)
 
 ## 安装 / Install
@@ -125,6 +127,13 @@ Host 侧工具在 Harness 启动时注册。重启 Harness，或在插件管理�
 不是。那是另一个作者的包。本项目只发布在 `@mysterycode-liwen/dsh-credential-vault` 这个 scope 下。
 
 ## 更新日志 / Changelog
+
+### 1.9.1 — 2026-12-28 — UI 优化与 GitHub Star 引导
+
+- 改进：头部收敛为「+ 新增」主按钮与「⋯ 更多」菜单（审计/导出/导入），工具条改为搜索+可展开筛选面板，激活筛选带角标与摘要，空状态提供行动按钮
+- 视觉：统一 24x24 SVG 图标替换 emoji，卡片 hover/焦点态、主题色派生替代硬编码色，设置页「关于与支持」分组并去重重复标签
+- 体验：新增 GitHub Star 友好引导（设置页支持卡片，无弹窗、不调 API），:focus-visible 焦点环、toast 相对面板定位、卡片键盘可达、复制全部明文需二次确认
+- 工程：新增 scripts/test-ui.mjs UI 冒烟测试并纳入发布检查
 
 ### 1.9.0 — 2026-12-28 — 安全与可靠性加固
 
@@ -302,6 +311,10 @@ git tag v1.5.2 && git push --tags
 `client.js` 里 `window.__ModuleLoader__.load({ id })` 的 `id` **必须等于 `package.json` 的 `name`**：DSH 按包名去浏览器模块表里查找，不一致时浏览器端不会挂载，表现为侧边栏入口与设置页整块消失（Host 端仍然正常）。改包名或改 scope 时，三处要同步：`package.json` 的 `name`、`client.js` 的 `id`、`cordis.patch.yml` 的 `name`。
 
 进阶：可以用 `npm stage publish` + `npm stage approve <stage-id>` 把「打包」和「2FA 证明」拆成两步；`approve` / `reject` 需要交互式 2FA，绕过 2FA 的 granular token 无权执行。
+
+## 支持 / Support
+
+如果这个插件帮到了你，欢迎到 [GitHub 仓库](https://github.com/mysterycode-liwen/dsh-credential-vault) 点个 ⭐ Star，这是对我继续维护和更新最直接的鼓励。也欢迎在 Issue 里反馈问题或提出建议。
 
 ## 许可 / License
 
